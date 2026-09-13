@@ -45,99 +45,102 @@ _audio_validate_dir() {
 # Audio Conversion
 #------------------------------------------------------------------------------
 
-alias ado-to-mp3='() {
-  echo -e "Convert audio to MP3 format.\nUsage:\n  ado-to-mp3 <audio_file_path> [bitrate:128k]\n\nExamples:\n  ado-to-mp3 music.wav\n  -> Converts music.wav to music.mp3 with 128k bitrate\n  ado-to-mp3 music.wav 192k\n  -> Converts with 192k bitrate"
-
-  if [ $# -eq 0 ]; then
-    return 1
+_audio_aliases_ado_convert() {
+  local format_name="${1:-}"
+  if [ $# -lt 2 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ] || [ "$2" = "-h" ] || [ "$2" = "--help" ]; then
+    echo "Usage: ado-convert <mp3|wav|ogg> <audio_file> [bitrate:128k|sample_rate:44100|quality:3]"
+    [ "$1" = "-h" ] || [ "$1" = "--help" ] || [ "$2" = "-h" ] || [ "$2" = "--help" ]
+    return $?
   fi
 
+  shift
   local input_file="$1"
-  local bitrate="${2:-128k}"
-
+  local codec_args=()
+  case "$format_name" in
+    mp3) codec_args=(-c:a libmp3lame -b:a "${2:-128k}") ;;
+    wav) codec_args=(-ar "${2:-44100}") ;;
+    ogg) codec_args=(-c:a libvorbis -q:a "${2:-3}") ;;
+    *) echo "Error: Unsupported audio format: $format_name" >&2; return 1 ;;
+  esac
   _audio_validate_file "$input_file" || return 1
   _audio_check_ffmpeg || return 1
 
-  local output_file="${input_file%.*}.mp3"
+  local output_file="${input_file%.*}.$format_name"
+  ffmpeg -i "$input_file" "${codec_args[@]}" "$output_file" || return 1
+  echo "Conversion complete, exported to $output_file"
+}
 
-  echo "Converting $input_file to MP3 format with bitrate $bitrate..."
+alias ado-convert='_audio_aliases_ado_convert' # Convert audio to MP3, WAV, or OGG
 
-  if ffmpeg -i "$input_file" -c:a libmp3lame -b:a "$bitrate" "$output_file"; then
-    echo "Conversion complete, exported to $output_file"
-  else
-    echo "Error: Audio conversion failed" >&2
-    return 1
-  fi
-}' # Convert audio file to MP3 format with specified bitrate
+_audio_aliases_ado_to_mp3() {
+  _audio_aliases_ado_convert mp3 "$@"
+}
+alias ado-to-mp3='_audio_aliases_ado_to_mp3' # Convert audio to MP3
 
-alias ado-dir-to-mp3='() {
-  echo -e "Convert audio files in directory to MP3 format.\nUsage:\n  ado-dir-to-mp3 <audio_directory> <source_extension:wav> [bitrate:128k]\n\nExamples:\n  ado-dir-to-mp3 ./music wav\n  -> Converts all wav files in ./music to mp3 with 128k bitrate\n  ado-dir-to-mp3 ./music flac 192k\n  -> Converts all flac files with 192k bitrate"
-
+_audio_aliases_batch() {
+  local mode="$1"
+  shift
   if [ $# -eq 0 ]; then
+    echo 'Error: An audio directory is required; use --help for usage.' >&2
     return 1
   fi
-
-  local aud_folder="${1:-.}"
-  local aud_ext="${2:-wav}"
-  local bitrate="${3:-128k}"
-
-  _audio_validate_dir "$aud_folder" || return 1
-  _audio_check_ffmpeg || return 1
-
-  # Set locale to handle Unicode/Chinese characters properly
-  export LC_ALL=en_US.UTF-8
-  export LANG=en_US.UTF-8
-
-  # Check if source files exist using a more robust method
-  local file_count=0
-  local temp_files=()
-
-  # Use process substitution to handle filenames with special characters
-  while IFS= read -r -d "" file; do
-    temp_files+=("$file")
-    ((file_count++))
-  done < <(find "$aud_folder" -maxdepth 1 -type f -name "*.${aud_ext}" -print0)
-
-  if [ "$file_count" -eq 0 ]; then
-    echo "Error: No ${aud_ext} files found in $aud_folder" >&2
-    return 1
-  fi
-
-  mkdir -p "${aud_folder}/mp3"
-  local errors=0
-  local success_count=0
-
-  # Process each file using array to preserve filenames with special characters
-  for file in "${temp_files[@]}"; do
-    local base_name=$(basename "$file" .${aud_ext})
-    local output_file="$aud_folder/mp3/${base_name}.mp3"
-
-    echo "Converting: $(basename "$file") -> ${base_name}.mp3"
-    echo "  Bitrate: $bitrate"
-
-    if ffmpeg -i "$file" -c:a libmp3lame -b:a "$bitrate" "$output_file" 2>/dev/null; then
-      echo "  ✓ Success"
-      ((success_count++))
-    else
-      echo "  ✗ Error: Failed to convert $(basename "$file")" >&2
-      ((errors++))
-    fi
-    echo ""
-  done
-
-  echo "Conversion Summary:"
-  echo "  Total files processed: $file_count"
-  echo "  Successfully converted: $success_count"
-  echo "  Failed conversions: $errors"
-
-  if [ "$errors" -eq 0 ]; then
-    echo "Directory audio conversion complete, exported to $aud_folder/mp3"
+  if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    printf '%s\n' 'Usage: ado-dir-to-mp3 <directory> [extension:wav] [bitrate:128k]' \
+      '       ado-batch-volume <directory> <volume> [extension:mp3]'
     return 0
-  else
-    echo "Warning: Audio conversion completed with $errors errors" >&2
+  fi
+
+  local aud_folder="$1" aud_ext output_dir suffix output_ext
+  local codec_args=()
+  case "$mode" in
+    mp3)
+      aud_ext="${2:-wav}"
+      output_dir="$aud_folder/mp3"
+      suffix="" output_ext=mp3
+      codec_args=(-c:a libmp3lame -b:a "${3:-128k}")
+      ;;
+    volume)
+      if [ $# -lt 2 ]; then
+        echo 'Usage: ado-batch-volume <directory> <volume> [extension:mp3]' >&2
+        return 1
+      fi
+      aud_ext="${3:-mp3}"
+      output_dir="$aud_folder/volume_adjusted"
+      suffix=_vol output_ext="$aud_ext"
+      codec_args=(-filter:a "volume=$2")
+      ;;
+  esac
+  _audio_validate_dir "$aud_folder" || return
+  _audio_check_ffmpeg || return
+
+  local file base_name output_file
+  local files=()
+  while IFS= read -r -d "" file; do
+    files+=("$file")
+  done < <(find "$aud_folder" -maxdepth 1 -type f -name "*.$aud_ext" -print0)
+  if [ "${#files[@]}" -eq 0 ]; then
+    echo "Error: No $aud_ext files found in $aud_folder" >&2
     return 1
   fi
-}' # Convert all audio files in a directory to MP3 format
+  mkdir -p -- "$output_dir" || return
+
+  local result_code=0 command_code processed=0 errors=0
+  for file in "${files[@]}"; do
+    base_name="${file##*/}"
+    output_file="$output_dir/${base_name%.*}${suffix}.$output_ext"
+    if ffmpeg -i "$file" "${codec_args[@]}" "$output_file"; then
+      processed=$((processed + 1))
+    else
+      command_code=$?
+      [ "$result_code" -ne 0 ] || result_code=$command_code
+      errors=$((errors + 1))
+    fi
+  done
+  printf 'Batch complete: %s succeeded, %s failed; output: %s\n' "$processed" "$errors" "$output_dir"
+  return "$result_code"
+}
+
+alias ado-dir-to-mp3='_audio_aliases_batch mp3' # Convert directory audio files to MP3
 
 #------------------------------------------------------------------------------
 # Audio Information
@@ -178,55 +181,15 @@ alias ado-info='() {
 # Audio Format Conversion
 #------------------------------------------------------------------------------
 
-alias ado-to-wav='() {
-  echo -e "Convert audio to WAV format.\nUsage:\n  ado-to-wav <audio_file_path> [sample_rate:44100]\n\nExamples:\n  ado-to-wav music.mp3\n  -> Converts music.mp3 to music.wav with 44100 Hz sample rate\n  ado-to-wav music.mp3 48000\n  -> Converts with 48000 Hz sample rate"
+_audio_aliases_ado_to_wav() {
+  _audio_aliases_ado_convert wav "$@"
+}
+alias ado-to-wav='_audio_aliases_ado_to_wav' # Convert audio to WAV
 
-  if [ $# -eq 0 ]; then
-    return 1
-  fi
-
-  local input_file="$1"
-  local sample_rate="${2:-44100}"
-
-  _audio_validate_file "$input_file" || return 1
-  _audio_check_ffmpeg || return 1
-
-  local output_file="${input_file%.*}.wav"
-
-  echo "Converting $input_file to WAV format with sample rate $sample_rate Hz..."
-
-  if ffmpeg -i "$input_file" -ar "$sample_rate" "$output_file"; then
-    echo "Conversion complete, exported to $output_file"
-  else
-    echo "Error: Audio conversion failed" >&2
-    return 1
-  fi
-}' # Convert audio file to WAV format with specified sample rate
-
-alias ado-to-ogg='() {
-  echo -e "Convert audio to OGG format.\nUsage:\n  ado-to-ogg <audio_file_path> [quality:3]\n\nExamples:\n  ado-to-ogg music.mp3\n  -> Converts music.mp3 to music.ogg with quality 3\n  ado-to-ogg music.mp3 6\n  -> Converts with higher quality (6 out of 10)"
-
-  if [ $# -eq 0 ]; then
-    return 1
-  fi
-
-  local input_file="$1"
-  local quality="${2:-3}"  # Quality range 0-10, 3 is good default
-
-  _audio_validate_file "$input_file" || return 1
-  _audio_check_ffmpeg || return 1
-
-  local output_file="${input_file%.*}.ogg"
-
-  echo "Converting $input_file to OGG format with quality $quality..."
-
-  if ffmpeg -i "$input_file" -c:a libvorbis -q:a "$quality" "$output_file"; then
-    echo "Conversion complete, exported to $output_file"
-  else
-    echo "Error: Audio conversion failed" >&2
-    return 1
-  fi
-}' # Convert audio file to OGG format with specified quality
+_audio_aliases_ado_to_ogg() {
+  _audio_aliases_ado_convert ogg "$@"
+}
+alias ado-to-ogg='_audio_aliases_ado_to_ogg' # Convert audio to OGG
 
 #------------------------------------------------------------------------------
 # Audio Manipulation
@@ -283,74 +246,7 @@ alias ado-volume='() {
   fi
 }' # Adjust audio volume by a factor (e.g., 0.5 for half volume)
 
-alias ado-batch-volume='() {
-  echo -e "Adjust volume of multiple audio files in a directory.\nUsage:\n  ado-batch-volume <audio_directory> <volume_factor> <source_extension:mp3>\n\nExamples:\n  ado-batch-volume ./music 0.8 mp3\n  -> Reduces volume to 80% for all mp3 files in ./music directory"
-
-  if [ $# -lt 2 ]; then
-    return 1
-  fi
-
-  local aud_folder="${1:-.}"
-  local volume="$2"
-  local aud_ext="${3:-mp3}"
-
-  _audio_validate_dir "$aud_folder" || return 1
-  _audio_check_ffmpeg || return 1
-
-  # Set locale to handle Unicode/Chinese characters properly
-  export LC_ALL=en_US.UTF-8
-  export LANG=en_US.UTF-8
-
-  # Check if source files exist using a more robust method
-  local file_count=0
-  local temp_files=()
-
-  # Use process substitution to handle filenames with special characters
-  while IFS= read -r -d "" file; do
-    temp_files+=("$file")
-    ((file_count++))
-  done < <(find "$aud_folder" -maxdepth 1 -type f -name "*.${aud_ext}" -print0)
-
-  if [ "$file_count" -eq 0 ]; then
-    echo "Error: No ${aud_ext} files found in $aud_folder" >&2
-    return 1
-  fi
-
-  mkdir -p "${aud_folder}/volume_adjusted"
-  local errors=0
-  local success_count=0
-
-  # Process each file using array to preserve filenames with special characters
-  for file in "${temp_files[@]}"; do
-    local base_name=$(basename "$file" .${aud_ext})
-    local output_file="$aud_folder/volume_adjusted/${base_name}_vol.${aud_ext}"
-
-    echo "Adjusting volume: $(basename "$file") -> ${base_name}_vol.${aud_ext}"
-    echo "  Volume factor: $volume"
-
-    if ffmpeg -i "$file" -filter:a "volume=$volume" "$output_file" 2>/dev/null; then
-      echo "  ✓ Success"
-      ((success_count++))
-    else
-      echo "  ✗ Error: Failed to adjust volume for $(basename "$file")" >&2
-      ((errors++))
-    fi
-    echo ""
-  done
-
-  echo "Volume Adjustment Summary:"
-  echo "  Total files processed: $file_count"
-  echo "  Successfully adjusted: $success_count"
-  echo "  Failed adjustments: $errors"
-
-  if [ "$errors" -eq 0 ]; then
-    echo "Batch volume adjustment complete, exported to $aud_folder/volume_adjusted"
-    return 0
-  else
-    echo "Warning: Volume adjustment completed with $errors errors" >&2
-    return 1
-  fi
-}' # Adjust volume of multiple audio files in a directory
+alias ado-batch-volume='_audio_aliases_batch volume' # Adjust volume of directory audio files
 
 alias ado-merge='() {
   echo -e "Merge multiple audio files into one.\nUsage:\n  ado-merge <output_file> <input_file1> <input_file2> [...]\n\nExamples:\n  ado-merge combined.mp3 intro.mp3 main.mp3 outro.mp3\n  -> Merges three files into combined.mp3\n  ado-merge playlist.mp3 song1.mp3 song2.mp3\n  -> Creates playlist from two songs"
@@ -896,6 +792,7 @@ alias ado-help='() {
   echo "Audio Aliases Help - Available commands:"
   echo
   echo "Conversion Commands:"
+  echo "  ado-convert      - Convert to mp3, wav, or ogg with one command"
   echo "  ado-to-mp3       - Convert audio file to MP3 format"
   echo "  ado-dir-to-mp3   - Convert all audio files in directory to MP3"
   echo "  ado-to-wav       - Convert audio file to WAV format"

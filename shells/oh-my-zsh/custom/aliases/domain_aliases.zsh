@@ -21,16 +21,8 @@ _check_command_domain_aliases() {
 
 _validate_domain_domain_aliases() {
   local domain_name="$1"
-  if [[ -z "$domain_name" ]]; then
-    return 1
-  fi
-
-  # Basic domain validation - check for valid characters and structure
-  if [[ ! "$domain_name" =~ ^[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?)*$ ]]; then
-    return 1
-  fi
-
-  return 0
+  local domain_pattern="^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$"
+  [[ "$domain_name" =~ $domain_pattern ]]
 }
 
 _format_dns_output_domain_aliases() {
@@ -52,216 +44,75 @@ _format_dns_output_domain_aliases() {
 # DNS Query Operations
 #===================================
 
-alias domain-dns='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
+_domain_aliases_domain_dns() {
+  if [ $# -eq 0 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+    echo "Usage: domain-dns <domain> [record_type:ALL]"
+    [ $# -gt 0 ]; return $?
   fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Perform comprehensive DNS lookup for a domain.\nUsage:\n domain-dns <domain> [record_type:ALL]\nExamples:\n domain-dns google.com\n domain-dns google.com A\n domain-dns google.com MX"
+  local domain_name="$1" record_type="${2:-ALL}" query_output rtype
+  local record_types=("$record_type")
+  _validate_domain_domain_aliases "$domain_name" || {
+    _show_error_domain_aliases "Error: Invalid domain name: $domain_name"
     return 1
+  }
+  _check_command_domain_aliases dig || return 1
+  if [ "$record_type" = "ALL" ]; then
+    record_types=(A AAAA MX NS TXT CNAME SOA)
   fi
-
-  local domain_name="$1"
-  local record_type="${2:-ALL}"
-
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
-
-  echo "DNS Lookup for: $domain_name"
-  echo "================================"
-
-  if [[ "$record_type" == "ALL" ]]; then
-    # Query all common record types
-    local record_types=("A" "AAAA" "MX" "NS" "TXT" "CNAME" "SOA")
-
-    for rtype in "${record_types[@]}"; do
-      local result
-      result=$(dig +short "$domain_name" "$rtype" 2>/dev/null)
-      _format_dns_output_domain_aliases "$rtype" "$domain_name" "$result"
-    done
-  else
-    local result
-    result=$(dig +short "$domain_name" "$record_type" 2>/dev/null)
-    if [[ $? -ne 0 ]]; then
-      _show_error_domain_aliases "DNS query failed for $domain_name ($record_type)"
+  for rtype in "${record_types[@]}"; do
+    if ! query_output=$(dig +short "$domain_name" "$rtype"); then
+      _show_error_domain_aliases "DNS query failed for $domain_name ($rtype)"
       return 1
     fi
-    _format_dns_output_domain_aliases "$record_type" "$domain_name" "$result"
-  fi
-}'  # Perform comprehensive DNS lookup for a domain
+    _format_dns_output_domain_aliases "$rtype" "$domain_name" "$query_output"
+  done
+}
 
-alias domain-a='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
+alias domain-dns='_domain_aliases_domain_dns' # Query one or all common DNS record types
 
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get A records (IPv4 addresses) for a domain.\nUsage:\n domain-a <domain>\nExample:\n domain-a google.com"
-    return 1
-  fi
+_domain_aliases_domain_a() {
+  _domain_aliases_domain_dns "${1:-}" A
+}
 
-  local domain_name="$1"
+alias domain-a='_domain_aliases_domain_a' # Query A records
 
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
+_domain_aliases_domain_aaaa() {
+  _domain_aliases_domain_dns "${1:-}" AAAA
+}
 
-  echo "A Records for $domain_name:"
-  if ! dig +short "$domain_name" A; then
-    _show_error_domain_aliases "Failed to query A records for $domain_name"
-    return 1
-  fi
-}'  # Get A records (IPv4 addresses) for a domain
+alias domain-aaaa='_domain_aliases_domain_aaaa' # Query AAAA records
 
-alias domain-aaaa='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
+_domain_aliases_domain_mx() {
+  _domain_aliases_domain_dns "${1:-}" MX
+}
 
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get AAAA records (IPv6 addresses) for a domain.\nUsage:\n domain-aaaa <domain>\nExample:\n domain-aaaa google.com"
-    return 1
-  fi
+alias domain-mx='_domain_aliases_domain_mx' # Query MX records
 
-  local domain_name="$1"
+_domain_aliases_domain_ns() {
+  _domain_aliases_domain_dns "${1:-}" NS
+}
 
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
+alias domain-ns='_domain_aliases_domain_ns' # Query NS records
 
-  echo "AAAA Records for $domain_name:"
-  if ! dig +short "$domain_name" AAAA; then
-    _show_error_domain_aliases "Failed to query AAAA records for $domain_name"
-    return 1
-  fi
-}'  # Get AAAA records (IPv6 addresses) for a domain
+_domain_aliases_domain_txt() {
+  _domain_aliases_domain_dns "${1:-}" TXT
+}
 
-alias domain-mx='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
+alias domain-txt='_domain_aliases_domain_txt' # Query TXT records
 
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get MX records (mail servers) for a domain.\nUsage:\n domain-mx <domain>\nExample:\n domain-mx google.com"
-    return 1
-  fi
+_domain_aliases_domain_cname() {
+  _domain_aliases_domain_dns "${1:-}" CNAME
+}
 
-  local domain_name="$1"
+alias domain-cname='_domain_aliases_domain_cname' # Query CNAME records
 
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
+_domain_aliases_domain_soa() {
+  _domain_aliases_domain_dns "${1:-}" SOA
+}
 
-  echo "MX Records for $domain_name:"
-  if ! dig +short "$domain_name" MX; then
-    _show_error_domain_aliases "Failed to query MX records for $domain_name"
-    return 1
-  fi
-}'  # Get MX records (mail servers) for a domain
+alias domain-soa='_domain_aliases_domain_soa' # Query SOA records
 
-alias domain-ns='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get NS records (name servers) for a domain.\nUsage:\n domain-ns <domain>\nExample:\n domain-ns google.com"
-    return 1
-  fi
-
-  local domain_name="$1"
-
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
-
-  echo "NS Records for $domain_name:"
-  if ! dig +short "$domain_name" NS; then
-    _show_error_domain_aliases "Failed to query NS records for $domain_name"
-    return 1
-  fi
-}'  # Get NS records (name servers) for a domain
-
-alias domain-txt='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get TXT records for a domain.\nUsage:\n domain-txt <domain>\nExample:\n domain-txt google.com"
-    return 1
-  fi
-
-  local domain_name="$1"
-
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
-
-  echo "TXT Records for $domain_name:"
-  if ! dig +short "$domain_name" TXT; then
-    _show_error_domain_aliases "Failed to query TXT records for $domain_name"
-    return 1
-  fi
-}'  # Get TXT records for a domain
-
-alias domain-cname='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get CNAME records for a domain.\nUsage:\n domain-cname <domain>\nExample:\n domain-cname www.google.com"
-    return 1
-  fi
-
-  local domain_name="$1"
-
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
-
-  echo "CNAME Records for $domain_name:"
-  if ! dig +short "$domain_name" CNAME; then
-    _show_error_domain_aliases "Failed to query CNAME records for $domain_name"
-    return 1
-  fi
-}'  # Get CNAME records for a domain
-
-alias domain-soa='() {
-  if ! _check_command_domain_aliases dig; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_domain_aliases "Get SOA record (Start of Authority) for a domain.\nUsage:\n domain-soa <domain>\nExample:\n domain-soa google.com"
-    return 1
-  fi
-
-  local domain_name="$1"
-
-  if ! _validate_domain_domain_aliases "$domain_name"; then
-    _show_error_domain_aliases "Error: Invalid domain name format: $domain_name"
-    return 1
-  fi
-
-  echo "SOA Record for $domain_name:"
-  if ! dig +short "$domain_name" SOA; then
-    _show_error_domain_aliases "Failed to query SOA record for $domain_name"
-    return 1
-  fi
-}'  # Get SOA record (Start of Authority) for a domain
-
-alias domain-reverse='() {
+_domain_aliases_domain_reverse() {
   if ! _check_command_domain_aliases dig; then
     return 1
   fi
@@ -284,13 +135,15 @@ alias domain-reverse='() {
     _show_error_domain_aliases "Failed to perform reverse DNS lookup for $ip_address"
     return 1
   fi
-}'  # Perform reverse DNS lookup for an IP address
+}
+
+alias domain-reverse='_domain_aliases_domain_reverse'  # Perform reverse DNS lookup for an IP address
 
 #===================================
 # Domain Analysis and Information
 #===================================
 
-alias domain-whois='() {
+_domain_aliases_domain_whois() {
   if ! _check_command_domain_aliases whois; then
     return 1
   fi
@@ -313,9 +166,11 @@ alias domain-whois='() {
     _show_error_domain_aliases "Failed to retrieve WHOIS information for $domain_name"
     return 1
   fi
-}'  # Get WHOIS information for a domain
+}
 
-alias domain-info='() {
+alias domain-whois='_domain_aliases_domain_whois'  # Get WHOIS information for a domain
+
+_domain_aliases_domain_info() {
   if ! _check_command_domain_aliases dig; then
     return 1
   fi
@@ -367,9 +222,11 @@ alias domain-info='() {
     echo "Host command output:"
     host "$domain_name" 2>/dev/null || echo "Host command failed"
   fi
-}'  # Get comprehensive domain information including DNS records and basic analysis
+}
 
-alias domain-trace='() {
+alias domain-info='_domain_aliases_domain_info'  # Get comprehensive domain information including DNS records and basic analysis
+
+_domain_aliases_domain_trace() {
   if ! _check_command_domain_aliases dig; then
     return 1
   fi
@@ -392,9 +249,11 @@ alias domain-trace='() {
     _show_error_domain_aliases "Failed to trace DNS resolution for $domain_name"
     return 1
   fi
-}'  # Trace DNS resolution path for a domain
+}
 
-alias domain-propagation='() {
+alias domain-trace='_domain_aliases_domain_trace'  # Trace DNS resolution path for a domain
+
+_domain_aliases_domain_propagation() {
   if ! _check_command_domain_aliases dig; then
     return 1
   fi
@@ -442,13 +301,15 @@ alias domain-propagation='() {
       echo "No records found or query failed"
     fi
   done
-}'  # Check DNS propagation across multiple DNS servers
+}
+
+alias domain-propagation='_domain_aliases_domain_propagation'  # Check DNS propagation across multiple DNS servers
 
 #===================================
 # Connectivity and Performance Testing
 #===================================
 
-alias domain-ping='() {
+_domain_aliases_domain_ping() {
   if ! _check_command_domain_aliases ping; then
     return 1
   fi
@@ -477,9 +338,11 @@ alias domain-ping='() {
     _show_error_domain_aliases "Failed to ping $domain_name"
     return 1
   fi
-}'  # Ping a domain with specified count
+}
 
-alias domain-traceroute='() {
+alias domain-ping='_domain_aliases_domain_ping'  # Ping a domain with specified count
+
+_domain_aliases_domain_traceroute() {
   local traceroute_cmd=""
 
   # Check for available traceroute command
@@ -509,9 +372,11 @@ alias domain-traceroute='() {
     _show_error_domain_aliases "Failed to trace route to $domain_name"
     return 1
   fi
-}'  # Trace network route to a domain
+}
 
-alias domain-mtr='() {
+alias domain-traceroute='_domain_aliases_domain_traceroute'  # Trace network route to a domain
+
+_domain_aliases_domain_mtr() {
   if ! _check_command_domain_aliases mtr; then
     return 1
   fi
@@ -540,9 +405,11 @@ alias domain-mtr='() {
     _show_error_domain_aliases "Failed to run MTR to $domain_name"
     return 1
   fi
-}'  # Run MTR (My Traceroute) to a domain
+}
 
-alias domain-port='() {
+alias domain-mtr='_domain_aliases_domain_mtr'  # Run MTR (My Traceroute) to a domain
+
+_domain_aliases_domain_port() {
   if ! _check_command_domain_aliases nc; then
     return 1
   fi
@@ -580,9 +447,11 @@ alias domain-port='() {
     _show_error_domain_aliases "Connection failed to $domain_name:$port"
     return 1
   fi
-}'  # Test port connectivity for a domain
+}
 
-alias domain-ports='() {
+alias domain-port='_domain_aliases_domain_port'  # Test port connectivity for a domain
+
+_domain_aliases_domain_ports() {
   if ! _check_command_domain_aliases nmap; then
     return 1
   fi
@@ -605,13 +474,15 @@ alias domain-ports='() {
     _show_error_domain_aliases "Port scan failed for $domain_name"
     return 1
   fi
-}'  # Scan common ports on a domain
+}
+
+alias domain-ports='_domain_aliases_domain_ports'  # Scan common ports on a domain
 
 #===================================
 # SSL/TLS Certificate Information
 #===================================
 
-alias domain-ssl='() {
+_domain_aliases_domain_ssl() {
   if ! _check_command_domain_aliases openssl; then
     return 1
   fi
@@ -695,9 +566,11 @@ alias domain-ssl='() {
       fi
     fi
   fi
-}'  # Get SSL certificate information for a domain
+}
 
-alias domain-ssl-check='() {
+alias domain-ssl='_domain_aliases_domain_ssl'  # Get SSL certificate information for a domain
+
+_domain_aliases_domain_ssl_check() {
   if ! _check_command_domain_aliases openssl; then
     return 1
   fi
@@ -749,13 +622,15 @@ alias domain-ssl-check='() {
   if [[ -n "$expiry_date" ]]; then
     echo "Certificate expires: $expiry_date"
   fi
-}'  # Quick SSL certificate validity check for a domain
+}
+
+alias domain-ssl-check='_domain_aliases_domain_ssl_check'  # Quick SSL certificate validity check for a domain
 
 #===================================
 # Domain Monitoring and Utilities
 #===================================
 
-alias domain-monitor='() {
+_domain_aliases_domain_monitor() {
   if ! _check_command_domain_aliases ping; then
     return 1
   fi
@@ -797,9 +672,11 @@ alias domain-monitor='() {
 
     sleep "$interval"
   done
-}'  # Monitor domain connectivity with continuous ping
+}
 
-alias domain-batch='() {
+alias domain-monitor='_domain_aliases_domain_monitor'  # Monitor domain connectivity with continuous ping
+
+_domain_aliases_domain_batch() {
   if [ $# -eq 0 ]; then
     _show_usage_domain_aliases "Perform batch DNS lookup for multiple domains.\nUsage:\n domain-batch <domain1> [domain2] [domain3] ...\nExample:\n domain-batch google.com github.com stackoverflow.com"
     return 1
@@ -836,9 +713,11 @@ alias domain-batch='() {
 
     echo ""
   done
-}'  # Perform batch DNS lookup for multiple domains
+}
 
-alias domain-compare='() {
+alias domain-batch='_domain_aliases_domain_batch'  # Perform batch DNS lookup for multiple domains
+
+_domain_aliases_domain_compare() {
   if [ $# -lt 2 ]; then
     _show_usage_domain_aliases "Compare DNS records between two domains.\nUsage:\n domain-compare <domain1> <domain2>\nExample:\n domain-compare google.com googl.com"
     return 1
@@ -895,10 +774,12 @@ alias domain-compare='() {
 
     echo ""
   done
-}'  # Compare DNS records between two domains
+}
+
+alias domain-compare='_domain_aliases_domain_compare'  # Compare DNS records between two domains
 
 # Help function for Domain aliases
-alias domain-help='() {
+_domain_aliases_domain_help() {
   echo "Domain Aliases Help"
   echo "=================="
   echo "Available commands:"
@@ -938,4 +819,6 @@ alias domain-help='() {
   echo "  domain-help         - Display this help message"
   echo ""
   echo "For detailed usage information, run any command without arguments"
-}' # Display help for domain aliases
+}
+
+alias domain-help='_domain_aliases_domain_help' # Display help for domain aliases

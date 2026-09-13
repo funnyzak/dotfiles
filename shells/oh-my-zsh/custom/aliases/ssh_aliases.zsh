@@ -90,7 +90,7 @@ _generate_ssh_key_ssh_aliases() {
 # SSH Key Management
 
 # Generate a new SSH key with enhanced security
-alias ssh-key-generate='() {
+_ssh_aliases_ssh_key_generate() {
   echo -e "Generate a new SSH key with enhanced security.\nUsage:\n  ssh-key-generate <key_name> <email> [key_type:ed25519] [bits]\nExample:\n  ssh-key-generate github \"user@example.com\"\n  ssh-key-generate gitlab \"user@example.com\" rsa 4096\nKey types: ed25519 (default), rsa, ecdsa, dsa\nDefault bits: ed25519 (none), rsa (4096), ecdsa (521), dsa (none)"
 
   local key_name="$1"
@@ -150,10 +150,12 @@ alias ssh-key-generate='() {
 
   _generate_ssh_key_ssh_aliases "$key_type" "$HOME/.ssh/$key_name" "$email" "$bits" "$description"
   return $?
-}' # Generate secure SSH key
+}
+
+alias ssh-key-generate='_ssh_aliases_ssh_key_generate' # Generate secure SSH key
 
 # Start the SSH agent and load keys
-alias ssh-agent-start='() {
+_ssh_aliases_ssh_agent_start() {
   echo -e "Start SSH agent and load default or specified keys.\nUsage:\n  ssh-agent-start [key_path]\nIf no key_path is provided, will try to load id_ed25519 or id_rsa by default."
 
   local key_path="$1"
@@ -233,10 +235,12 @@ alias ssh-agent-start='() {
   # Show loaded keys
   echo "\nCurrently loaded keys:"
   ssh-add -l
-}' # Start SSH agent and load default or specified keys
+}
+
+alias ssh-agent-start='_ssh_aliases_ssh_agent_start' # Start SSH agent and load default or specified keys
 
 # List all SSH keys in the ~/.ssh directory
-alias ssh-key-list='() {
+_ssh_aliases_ssh_key_list() {
   echo -e "List all SSH keys in the ~/.ssh directory with details.\nUsage:\n  ssh-key-list [--check-permissions]\nOptions:\n  --check-permissions: Check and report SSH key file permissions"
 
   local check_permissions=false
@@ -299,12 +303,14 @@ alias ssh-key-list='() {
   if [[ "$found_keys" == "false" ]]; then
     echo "No SSH keys found. Use ssh-key-generate to create a new key."
   fi
-}' # List all SSH keys with details
+}
+
+alias ssh-key-list='_ssh_aliases_ssh_key_list' # List all SSH keys with details
 
 # SSH Config Management
 
 # Edit SSH config file with default editor
-alias ssh-config-edit='() {
+_ssh_aliases_ssh_config_edit() {
   echo -e "Edit SSH config file with default or specified editor.\nUsage:\n  ssh-config-edit [editor_name:${EDITOR:-nano}]\nIf no editor is specified, uses the EDITOR environment variable or defaults to nano."
 
   local editor="${1:-${EDITOR:-nano}}"
@@ -327,7 +333,7 @@ alias ssh-config-edit='() {
     fi
   fi
 
-  # Create config file if it doesn"t exist
+  # Create config file if it doesn't exist
   if [[ ! -f "$HOME/.ssh/config" ]]; then
     echo "SSH config file does not exist. Creating it..." >&2
     touch "$HOME/.ssh/config"
@@ -371,10 +377,12 @@ EOF
 
   echo "Opening SSH config with $editor..."
   "$editor" "$HOME/.ssh/config"
-}' # Edit SSH config file
+}
+
+alias ssh-config-edit='_ssh_aliases_ssh_config_edit' # Edit SSH config file
 
 # List all SSH hosts from config
-alias ssh-hosts-list='() {
+_ssh_aliases_ssh_hosts_list() {
   echo -e "List all SSH hosts from config with optional details.\nUsage:\n  ssh-hosts-list [--details]\nOptions:\n  --details: Show additional details for each host"
 
   local show_details=false
@@ -444,12 +452,14 @@ alias ssh-hosts-list='() {
       echo "$host"
     done
   fi
-}' # List SSH hosts from config with details
+}
+
+alias ssh-hosts-list='_ssh_aliases_ssh_hosts_list' # List SSH hosts from config with details
 
 # SSH Connection Testing and Maintenance
 
 # Test SSH connection to a host
-alias ssh-test='() {
+_ssh_aliases_ssh_test() {
   echo -e "Test SSH connection to a host with detailed diagnostics.\nUsage:\n  ssh-test <hostname> [port:22] [timeout:5]\nOptions:\n  hostname: The hostname or IP address to connect to\n  port: The SSH port number (default: 22)\n  timeout: Connection timeout in seconds (default: 5)"
 
   local host="$1"
@@ -481,10 +491,12 @@ alias ssh-test='() {
     _show_error_ssh_aliases "Connection failed (exit code: $connection_status)."
     return 1
   fi
-}' # Test SSH connection to a host with diagnostics
+}
+
+alias ssh-test='_ssh_aliases_ssh_test' # Test SSH connection to a host with diagnostics
 
 # Copy SSH public key to remote host
-alias ssh-key-copy='() {
+_ssh_aliases_ssh_key_copy() {
   echo -e "Copy SSH public key to remote host.\nUsage:\n  ssh-key-copy <hostname> [key_file] [port:22] [user]\nParameters:\n  hostname: The hostname or IP address of the remote server\n  key_file: Path to the public key file (default: ~/.ssh/id_ed25519.pub or ~/.ssh/id_rsa.pub)\n  port: SSH port number (default: 22)\n  user: Remote username (default: current user)\nExample:\n  ssh-key-copy example.com\n  ssh-key-copy example.com ~/.ssh/custom_key.pub 2222 admin"
 
   local host="$1"
@@ -549,147 +561,61 @@ alias ssh-key-copy='() {
     _show_error_ssh_aliases "Failed to copy SSH key to $host (exit code: $copy_status)."
     return 1
   fi
-}' # Copy SSH key to remote host with port and user options
+}
+
+alias ssh-key-copy='_ssh_aliases_ssh_key_copy' # Copy SSH key to remote host with port and user options
 
 # SSH key generation convenience aliases
 
-# Generate Ed25519 key (convenience alias)
-alias ssh-key-ed25519='() {
-  echo -e "Generate Ed25519 SSH key (recommended for most users).\nUsage:\n  ssh-key-ed25519 <key_path> <email>\nParameters:\n  key_path: Path to save the key (without .pub extension)\n  email: Email address for key comment"
-
-  local key_path="$1"
-  local email="$2"
-
-  if [[ -z "$key_path" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: key_path."
-    return 1
-  fi
-
-  if [[ -z "$email" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: email."
-    return 1
-  fi
-
-  # Validate email format (basic check)
-  if ! echo "$email" | grep -q -E "^[^@]+@[^@]+\.[^@]+$"; then
-    _show_error_ssh_aliases "Invalid email format: $email"
-    return 1
-  fi
-
-  _generate_ssh_key_ssh_aliases "ed25519" "$key_path" "$email" "" "Ed25519"
-  return $?
-}' # Generate Ed25519 key (most secure)
-
-# Generate RSA key (convenience alias)
-alias ssh-key-rsa='() {
-  echo -e "Generate RSA SSH key with 4096 bits.\nUsage:\n  ssh-key-rsa <key_path> <email> [bits:4096]\nParameters:\n  key_path: Path to save the key (without .pub extension)\n  email: Email address for key comment\n  bits: Key size in bits (default: 4096)"
-
-  local key_path="$1"
-  local email="$2"
-  local bits="${3:-4096}"
-
-  if [[ -z "$key_path" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: key_path."
-    return 1
-  fi
-
-  if [[ -z "$email" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: email."
-    return 1
-  fi
-
-  # Validate email format (basic check)
-  if ! echo "$email" | grep -q -E "^[^@]+@[^@]+\.[^@]+$"; then
-    _show_error_ssh_aliases "Invalid email format: $email"
-    return 1
-  fi
-
-  # Validate bits
-  if ! [[ "$bits" =~ ^[0-9]+$ ]]; then
-    _show_error_ssh_aliases "Bits must be a positive integer, got: $bits"
-    return 1
-  fi
-
-  if [[ "$bits" -lt 2048 ]]; then
-    echo "Warning: RSA keys less than 2048 bits are considered insecure." >&2
-  fi
-
-  _generate_ssh_key_ssh_aliases "rsa" "$key_path" "$email" "$bits" "RSA"
-  return $?
-}' # Generate RSA key with configurable bits
-
-# Generate ECDSA key (convenience alias)
-alias ssh-key-ecdsa='() {
-  echo -e "Generate ECDSA SSH key.\nUsage:\n  ssh-key-ecdsa <key_path> <email> [bits:521]\nParameters:\n  key_path: Path to save the key (without .pub extension)\n  email: Email address for key comment\n  bits: Key size in bits (default: 521, options: 256, 384, 521)"
-
-  local key_path="$1"
-  local email="$2"
-  local bits="${3:-521}"
-
-  if [[ -z "$key_path" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: key_path."
-    return 1
-  fi
-
-  if [[ -z "$email" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: email."
-    return 1
-  fi
-
-  # Validate email format (basic check)
-  if ! echo "$email" | grep -q -E "^[^@]+@[^@]+\.[^@]+$"; then
-    _show_error_ssh_aliases "Invalid email format: $email"
-    return 1
-  fi
-
-  # Validate bits
-  if [[ "$bits" != "256" && "$bits" != "384" && "$bits" != "521" ]]; then
-    _show_error_ssh_aliases "Invalid ECDSA key size: $bits. Valid options are: 256, 384, 521."
-    return 1
-  fi
-
-  _generate_ssh_key_ssh_aliases "ecdsa" "$key_path" "$email" "$bits" "ECDSA"
-  return $?
-}' # Generate ECDSA key with configurable bits
-
-# Generate DSA key (convenience alias)
-alias ssh-key-dsa='() {
-  echo -e "Generate DSA SSH key (NOT RECOMMENDED - legacy support only).\nUsage:\n  ssh-key-dsa <key_path> <email>\nParameters:\n  key_path: Path to save the key (without .pub extension)\n  email: Email address for key comment\nWarning: DSA keys are considered insecure and are deprecated."
-
-  local key_path="$1"
-  local email="$2"
-
-  if [[ -z "$key_path" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: key_path."
-    return 1
-  fi
-
-  if [[ -z "$email" ]]; then
-    _show_error_ssh_aliases "Missing required parameter: email."
-    return 1
-  fi
-
-  # Validate email format (basic check)
-  if ! echo "$email" | grep -q -E "^[^@]+@[^@]+\.[^@]+$"; then
-    _show_error_ssh_aliases "Invalid email format: $email"
-    return 1
-  fi
-
-  echo "WARNING: DSA keys are considered insecure and are not supported by newer SSH implementations." >&2
-  echo "Consider using Ed25519 (ssh-key-ed25519) or RSA (ssh-key-rsa) instead." >&2
-  echo -n "Do you want to continue anyway? [y/N]: " >&2
-  read -r response
-  if [[ ! "$response" =~ ^[Yy]$ ]]; then
-    echo "Key generation cancelled." >&2
+_ssh_generate_typed_key() {
+  local key_type="$1"
+  shift
+  if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+    echo "Usage: ssh-key-$key_type <key_path> <email> [bits]"
+    echo "Default bits: RSA 4096; ECDSA 521 (256/384/521); Ed25519/DSA fixed."
     return 0
   fi
+  local key_path="${1:-}" email="${2:-}" bits="${3:-}" description response
+  if [[ -z "$key_path" || -z "$email" ]]; then
+    _show_error_ssh_aliases "Usage: ssh-key-$key_type <key_path> <email> [bits]"
+    return 1
+  fi
+  if ! echo "$email" | grep -q -E "^[^@]+@[^@]+\.[^@]+$"; then
+    _show_error_ssh_aliases "Invalid email format: $email"
+    return 1
+  fi
+  case "$key_type" in
+    ed25519) bits=""; description=Ed25519 ;;
+    rsa)
+      bits="${bits:-4096}"; description=RSA
+      [[ "$bits" =~ ^[0-9]+$ ]] || { _show_error_ssh_aliases "Bits must be a positive integer: $bits"; return 1; }
+      [[ "$bits" -ge 2048 ]] || echo "Warning: RSA keys less than 2048 bits are considered insecure." >&2
+      ;;
+    ecdsa)
+      bits="${bits:-521}"; description=ECDSA
+      case "$bits" in
+        256|384|521) ;;
+        *) _show_error_ssh_aliases "Invalid ECDSA key size: $bits (use 256, 384 or 521)."; return 1 ;;
+      esac
+      ;;
+    dsa)
+      bits=""; description=DSA
+      echo "WARNING: DSA is insecure and deprecated; prefer Ed25519 or RSA." >&2
+      printf "Continue anyway? [y/N]: " >&2
+      read -r response || return 1
+      [[ "$response" == y || "$response" == Y ]] || return 0
+      ;;
+    *) _show_error_ssh_aliases "Unknown key type: $key_type"; return 1 ;;
+  esac
+  _generate_ssh_key_ssh_aliases "$key_type" "$key_path" "$email" "$bits" "$description"
+}
 
-  _generate_ssh_key_ssh_aliases "dsa" "$key_path" "$email" "" "DSA"
-  return $?
-}' # Generate DSA key (legacy support only)
+alias ssh-key-ed25519='_ssh_generate_typed_key ed25519' # Generate Ed25519 key
+alias ssh-key-rsa='_ssh_generate_typed_key rsa' # Generate RSA key with configurable bits
+alias ssh-key-ecdsa='_ssh_generate_typed_key ecdsa' # Generate ECDSA key with configurable bits
+alias ssh-key-dsa='_ssh_generate_typed_key dsa' # Generate DSA key after confirmation (legacy only)
 
-# SSH key permissions fix alias
-alias ssh-key-fix='() {
+_ssh_aliases_ssh_key_fix() {
   echo -e "Fix permissions for SSH keys in ~/.ssh directory.\nUsage:\n  ssh-key-fix [directory:~/.ssh]\nParameters:\n  directory: SSH directory to fix permissions for (default: ~/.ssh)"
 
   local ssh_dir="${1:-$HOME/.ssh}"
@@ -732,10 +658,12 @@ alias ssh-key-fix='() {
   echo "Setting permissions for $ssh_dir/*.exp files"
 
   echo "SSH permissions fixed successfully."
-}' # Fix SSH key permissions
+}
+
+alias ssh-key-fix='_ssh_aliases_ssh_key_fix' # Fix SSH key permissions
 
 # Connect to a remote host using expect script
-alias ssh-connect='() {
+_ssh_aliases_ssh_connect() {
   echo -e "Connect to a remote host using expect script.\nUsage:\n  ssh-connect [server_id]\nOptions:\n  server_id: Optional server ID to connect directly\n\nEnvironment Variables:"
 
   # Display environment variables with their current values if set
@@ -835,13 +763,15 @@ alias ssh-connect='() {
   fi
 
   return 0
-}' # Connect to a remote host using expect script
+}
+
+alias ssh-connect='_ssh_aliases_ssh_connect' # Connect to a remote host using expect script
 
 alias sshc='ssh-connect' # Alias for ssh-connect
 
 # SSH Port Forward Management
 # Connect with port forwarding using expect script
-alias ssh-pf='() {
+_ssh_aliases_ssh_pf() {
   echo -e "Connect to a remote host with port forwarding using expect script.\nUsage:\n  ssh-pf [server_id]\nOptions:\n  server_id: Optional server ID to connect directly\n\nEnvironment Variables:"
   echo -n "  PORT_FORWARD_EXP_EXEC_PATH: Path to ssh_port_forward.exp (wrapper only; not read by expect)"
   [[ -n "$PORT_FORWARD_EXP_EXEC_PATH" ]] && echo " (current: $PORT_FORWARD_EXP_EXEC_PATH)" || echo " (default: ~/.ssh/ssh_port_forward.exp)"
@@ -928,13 +858,15 @@ alias ssh-pf='() {
   fi
 
   return 0
-}' # Connect with port forwarding using expect script
+}
+
+alias ssh-pf='_ssh_aliases_ssh_pf' # Connect with port forwarding using expect script
 
 alias sshpf='ssh-pf' # Short alias for ssh-pf
 
 # SSH File Upload Management
 # Upload files to remote servers using expect script
-alias ssh-upload='() {
+_ssh_aliases_ssh_upload() {
   echo -e "Upload files to remote servers using expect script.\nUsage:\n  ssh-upload [server_id] [source_files...]\n  ssh-upload [options] [server_id] [source_files...]\n\nOptions:\n  -s, --server <id>       Specify server by ID or number\n  -m, --method <method>   Upload method: scp, rsync, or sftp\n  -t, --target <path>     Target path on remote server\n  -o, --options <opts>    Extra options for upload method\n  -b, --batch <file>      Batch upload mode with config file\n  -d, --dry-run          Simulate upload without actually transferring\n  -v, --verbose          Verbose output\n  -q, --quiet            Quiet mode (errors only)\n  -h, --help             Show help message\n      --history [n]      Show upload history (last n records)\n      --repeat           Repeat the last successful upload\n      --cleanup [days]   Clean history records older than n days\n\nExamples:\n  ssh-upload                                    # Interactive mode\n  ssh-upload KL.PVE file.txt                    # Upload to KL.PVE\n  ssh-upload -s KL.PVE -m rsync file.txt       # Use rsync\n  ssh-upload -s KL.PVE -t /tmp/ file1 file2    # Custom path\n  ssh-upload --history                          # View history\n  ssh-upload --repeat                           # Repeat last\n\nEnvironment Variables:"
 
   # Display environment variables with their current values if set
@@ -1017,12 +949,14 @@ alias ssh-upload='() {
   fi
 
   return 0
-}' # Upload files to remote servers using expect script
+}
+
+alias ssh-upload='_ssh_aliases_ssh_upload' # Upload files to remote servers using expect script
 
 alias sshu='ssh-upload' # Short alias for ssh-upload
 
 # SSH help function
-alias ssh-help='() {
+_ssh_aliases_ssh_help() {
   echo -e "SSH aliases and functions help\n"
   echo "SSH Connection Management:"
   echo "  ssh-connect            - Connect to a remote host using expect script"
@@ -1055,4 +989,6 @@ alias ssh-help='() {
   echo "  sshu                  - Alias for ssh-upload"
   echo ""
   echo "For server management functions, use: ssh-srv-help"
-}' # Show help for SSH aliases and functions
+}
+
+alias ssh-help='_ssh_aliases_ssh_help' # Show help for SSH aliases and functions

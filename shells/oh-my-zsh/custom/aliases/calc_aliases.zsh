@@ -1,368 +1,171 @@
-# Description: Calculation related aliases for common math operations and conversions.
+# Description: Calculation aliases for arithmetic, number bases, percentages, and temperatures.
 
-# Basic Calculation Functions
-### --- ###
-
-alias calc-basic='() {
-  echo "Basic calculator with support for standard math operations."
-  echo "Usage:"
-  echo " calc-basic <expression>"
-  echo "Examples:"
-  echo " calc-basic \"2 + 2\""
-  echo " calc-basic \"(5 * 7) / 2\""
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing expression parameter." >&2
-    return 1
-  fi
-
-  # Use bc for calculation
-  result=$(echo "$1" | bc -l)
-  if [ $? -ne 0 ]; then
-    echo "Error: Invalid expression or bc command failed." >&2
-    return 1
-  fi
-
-  # Remove trailing zeros for better readability
-  echo "$result" | sed "/\./ s/\.\{0,1\}0\{1,\}$//"
-}' # Basic calculator for mathematical expressions
-
-# Base Conversion Functions
-### --- ###
-
-alias calc-hex='() {
-  echo "Convert decimal number to hexadecimal."
-  echo "Usage:"
-  echo " calc-hex <decimal_number>"
-  echo "Examples:"
-  echo " calc-hex 255  # Output: 0xFF"
-  echo " calc-hex 16   # Output: 0x10"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing decimal number parameter." >&2
-    return 1
-  fi
-
-  # Validate input is a number
-  if ! echo "$1" | grep -q "^[0-9]\+$"; then
-    echo "Error: Input must be a decimal number." >&2
-    return 1
-  fi
-
-  printf "0x%X\n" "$1"
-}' # Convert decimal to hexadecimal
-
-alias calc-bin='() {
-  echo "Convert decimal number to binary."
-  echo "Usage:"
-  echo " calc-bin <decimal_number>"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing decimal number parameter." >&2
-    return 1
-  fi
-
-  # Validate input is a number
-  if ! echo "$1" | grep -q "^[0-9]\+$"; then
-    echo "Error: Input must be a decimal number." >&2
-    return 1
-  fi
-
-  echo "obase=2; $1" | bc
-}' # Convert decimal to binary
-
-alias calc-oct='() {
-  echo "Convert decimal number to octal."
-  echo "Usage:"
-  echo " calc-oct <decimal_number>"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing decimal number parameter." >&2
-    return 1
-  fi
-
-  # Validate input is a number
-  if ! echo "$1" | grep -q "^[0-9]\+$"; then
-    echo "Error: Input must be a decimal number." >&2
-    return 1
-  fi
-
-  printf "0%o\n" "$1"
-}' # Convert decimal to octal
-
-alias calc-from-hex='() {
-  echo "Convert hexadecimal number to decimal."
-  echo "Usage:"
-  echo " calc-from-hex <hex_number>"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing hexadecimal number parameter." >&2
-    return 1
-  fi
-
-  # Remove 0x prefix if present
-  hex_value=${1#0x}
-
-  # Validate input is a hexadecimal number
-  if ! echo "$hex_value" | grep -q "^[0-9A-Fa-f]\+$"; then
-    echo "Error: Input must be a valid hexadecimal number." >&2
-    return 1
-  fi
-  hex_value=$(echo "$hex_value" | tr "[:lower:]" "[:upper:]")
-  echo "ibase=16; $hex_value" | bc
-}' # Convert hexadecimal to decimal
-
-alias calc-from-bin='() {
-  echo "Convert binary number to decimal."
-  echo "Usage:"
-  echo " calc-from-bin <binary_number>"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing binary number parameter." >&2
-    return 1
-  fi
-
-  # Remove 0b prefix if present
-  bin_value=${1#0b}
-
-  # Validate input is a binary number
-  if ! echo "$bin_value" | grep -q "^[01]\+$"; then
-    echo "Error: Input must be a valid binary number." >&2
-    return 1
-  fi
-
-  echo "ibase=2; $bin_value" | bc
-}' # Convert binary to decimal
-
-alias calc-from-oct='() {
-  echo "Convert octal number to decimal."
-  echo "Usage:"
-  echo " calc-from-oct <octal_number>"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing octal number parameter." >&2
-    return 1
-  fi
-
-  # Remove 0 prefix if present
-  oct_value=${1#0}
-
-  # Validate input is an octal number
-  if ! echo "$oct_value" | grep -q "^[0-7]\+$"; then
-    echo "Error: Input must be a valid octal number." >&2
-    return 1
-  fi
-
-  echo "ibase=8; $oct_value" | bc
-}' # Convert octal to decimal
-
-# Base Conversion Utilities
-### --- ###
-
-alias calc-base-convert='() {
-  echo "Convert number between arbitrary bases (2-36)."
-  echo "Usage:"
-  echo " calc-base-convert <number> <from_base> <to_base>"
-  echo "Examples:"
-  echo " calc-base-convert 255 10 16  # Decimal to hex"
-  echo " calc-base-convert FF 16 2    # Hex to binary"
-
-  if [ $# -ne 3 ]; then
-    echo "Error: Requires exactly 3 parameters: number, from_base, and to_base." >&2
-    return 1
-  fi
-
-  local number="$1"
-  local from_base="$2"
-  local to_base="$3"
-
-  # Validate bases are within range
-  if ! echo "$from_base" | grep -q "^[0-9]\+$" || [ "$from_base" -lt 2 ] || [ "$from_base" -gt 36 ]; then
-    echo "Error: Source base must be a number between 2 and 36." >&2
-    return 1
-  fi
-
-  if ! echo "$to_base" | grep -q "^[0-9]\+$" || [ "$to_base" -lt 2 ] || [ "$to_base" -gt 36 ]; then
-    echo "Error: Target base must be a number between 2 and 36." >&2
-    return 1
-  fi
-
-  # Validate the number is valid in the source base
-  local valid_chars=$(printf "%s\n" {0..9} {A..Z} | head -n "$from_base" | tr -d "\n")
-  if ! echo "${number^^}" | grep -q "^[$valid_chars]\+$"; then
-    echo "Error: Input number contains digits invalid for base $from_base." >&2
-    return 1
-  fi
-
-  # Use bc for conversion
-  result=$(echo "obase=$to_base; ibase=$from_base; ${number^^}" | bc 2>/dev/null)
-
-  if [ $? -ne 0 ] || [ -z "$result" ]; then
-    echo "Error: Conversion failed. Verify your inputs." >&2
-    return 1
-  fi
-
-  echo "$result"
-}' # Convert between arbitrary number bases
-
-# Scientific and Advanced Calculations
-### --- ###
-
-alias calc-scientific='() {
-  echo "Scientific calculator with support for advanced math functions."
-  echo "Usage:"
-  echo " calc-scientific <expression>"
-  echo "Examples:"
-  echo " calc-scientific \"sqrt(16)\""
-  echo " calc-scientific \"s(3.14159/2)\" # sine"
-  echo " calc-scientific \"c(0)\"          # cosine"
-  echo " calc-scientific \"l(10)\"         # natural log"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing expression parameter." >&2
-    return 1
-  fi
-
-  # Use bc with math library for calculation
-  result=$(echo "$1" | bc -l 2>/dev/null)
-
-  if [ $? -ne 0 ]; then
-    echo "Error: Invalid expression or bc command failed." >&2
-    echo "Available functions: sqrt(x), s(x), c(x), a(x), l(x), e(x)" >&2
-    return 1
-  fi
-
-  # Format result to remove trailing zeros
-  printf "%.10g\n" "$result"
-}' # Scientific calculator with math functions
-
-alias calc-percentage='() {
-  echo "Calculate percentage value or change."
-  echo "Usage:"
-  echo " calc-percentage <value> <total>          # Calculate what percentage value is of total"
-  echo " calc-percentage <value> <percentage> %    # Calculate percentage of a value"
-  echo " calc-percentage <old> <new> change       # Calculate percentage change"
-
-  if [ $# -lt 2 ]; then
-    echo "Error: Insufficient parameters." >&2
-    return 1
-  fi
-
-  # Validate parameters are numbers
-  if ! echo "$1" | grep -q "^[0-9.]\+$" || ! echo "$2" | grep -q "^[0-9.]\+$"; then
-    echo "Error: Parameters must be numeric values." >&2
-    return 1
-  fi
-
-  if [ $# -eq 2 ]; then
-    # Calculate what percentage value is of total
-    local value="$1"
-    local total="$2"
-    local percentage=$(echo "scale=2; ($value / $total) * 100" | bc -l)
-    echo "$value is $percentage% of $total"
-
-  elif [ "$3" = "%" ]; then
-    # Calculate percentage of a value
-    local value="$1"
-    local percentage="$2"
-    local result=$(echo "scale=2; ($value * $percentage) / 100" | bc -l)
-    echo "$percentage% of $value is $result"
-
-  elif [ "$3" = "change" ]; then
-    # Calculate percentage change
-    local old="$1"
-    local new="$2"
-    local change=$(echo "scale=2; (($new - $old) / $old) * 100" | bc -l)
-    echo "Change from $old to $new is $change%"
-
-  else
-    echo "Error: Invalid format. Use one of the formats shown in usage." >&2
-    return 1
-  fi
-}' # Calculate percentages and percentage changes
-
-# Unit Conversion
-### --- ###
-
-alias calc-temperature='() {
-  echo "Convert between temperature units (Celsius, Fahrenheit, Kelvin)."
-  echo "Usage:"
-  echo " calc-temperature <value> <from_unit> <to_unit>"
-  echo "Supported units: C (Celsius), F (Fahrenheit), K (Kelvin)"
-  echo "Examples:"
-  echo " calc-temperature 32 F C  # Convert 32°F to Celsius"
-  echo " calc-temperature 100 C K # Convert 100°C to Kelvin"
-
-  if [ $# -ne 3 ]; then
-    echo "Error: Requires exactly 3 parameters: value, from_unit, and to_unit." >&2
-    return 1
-  fi
-
-  local value="$1"
-  local from="${2^^}"
-  local to="${3^^}"
-
-  # Validate temperature value
-  if ! echo "$value" | grep -q "^-\{0,1\}[0-9.]\+$"; then
-    echo "Error: Value must be a number." >&2
-    return 1
-  fi
-
-  # Validate units
-  if ! echo "$from" | grep -q "^[CFK]$" || ! echo "$to" | grep -q "^[CFK]$"; then
-    echo "Error: Units must be C (Celsius), F (Fahrenheit), or K (Kelvin)." >&2
-    return 1
-  fi
-
+_calc_aliases_evaluate() {
   local result
+  result=$(printf '%s\n' "$1" | bc -l) || return
+  if [ -z "$result" ]; then
+    echo "Error: Expression produced no result." >&2
+    return 1
+  fi
+  printf '%s\n' "$result"
+}
 
-  # Convert to Celsius first
-  case "$from" in
-    C) celsius="$value" ;;
-    F) celsius=$(echo "scale=2; ($value - 32) * 5/9" | bc -l) ;;
-    K) celsius=$(echo "scale=2; $value - 273.15" | bc -l) ;;
+_calc_aliases_expression() {
+  local mode="$1"
+  shift
+  if [ $# -ne 1 ] || [ -z "$1" ]; then
+    echo "Usage: calc-$mode <expression>" >&2
+    return 1
+  fi
+  local result
+  result=$(_calc_aliases_evaluate "$1") || return
+  case "$mode" in
+    basic) printf '%s\n' "$result" | sed '/\./ s/\.\{0,1\}0\{1,\}$//' ;;
+    scientific) printf '%.10g\n' "$result" ;;
   esac
+}
 
-  # Convert from Celsius to target unit
+alias calc-basic='_calc_aliases_expression basic' # Evaluate a bc expression
+alias calc-scientific='_calc_aliases_expression scientific' # Evaluate with ten significant digits
+
+# Python preserves integer precision and uses conventional digits through base 36.
+_calc_aliases_convert() {
+  local from_base="$1" to_base="$2" prefix="$3"
+  shift 3
+  if [ $# -ne 1 ] || [ -z "$1" ]; then
+    echo "Usage: calc-base-convert <number> <from_base:2-36> <to_base:2-36>" >&2
+    return 1
+  fi
+  python3 - "$1" "$from_base" "$to_base" "$prefix" <<'PY'
+import sys
+
+number, source, target, prefix = sys.argv[1:]
+digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+try:
+  if not source.isdecimal() or not target.isdecimal():
+    raise ValueError("Bases must be integers between 2 and 36.")
+  source, target = int(source), int(target)
+  if not (2 <= source <= 36 and 2 <= target <= 36):
+    raise ValueError("Bases must be integers between 2 and 36.")
+  number = number.upper()
+  if (source == 16 and number.startswith("0X")) or (source == 2 and number.startswith("0B")):
+    number = number[2:]
+  if not number or any(digit not in digits[:source] for digit in number):
+    raise ValueError(f"Input contains digits invalid for base {source}.")
+  value = int(number, source)
+except ValueError as error:
+  print(f"Error: {error}", file=sys.stderr)
+  sys.exit(1)
+
+result = ""
+while value:
+  value, remainder = divmod(value, target)
+  result = digits[remainder] + result
+print(prefix + (result or "0"))
+PY
+}
+
+_calc_aliases_base_convert() {
+  if [ $# -ne 3 ]; then
+    echo "Usage: calc-base-convert <number> <from_base:2-36> <to_base:2-36>" >&2
+    return 1
+  fi
+  _calc_aliases_convert "$2" "$3" "" "$1"
+}
+
+alias calc-base-convert='_calc_aliases_base_convert' # Convert a non-negative integer between bases 2-36
+alias calc-hex='_calc_aliases_convert 10 16 0x' # Convert decimal to hexadecimal
+alias calc-bin='_calc_aliases_convert 10 2 ""' # Convert decimal to binary
+alias calc-oct='_calc_aliases_convert 10 8 0' # Convert decimal to octal
+alias calc-from-hex='_calc_aliases_convert 16 10 ""' # Convert hexadecimal to decimal
+alias calc-from-bin='_calc_aliases_convert 2 10 ""' # Convert binary to decimal
+alias calc-from-oct='_calc_aliases_convert 8 10 ""' # Convert octal to decimal
+
+_calc_aliases_validate_numbers() {
+  local value
+  for value in "$@"; do
+    if ! [[ "$value" =~ ^-?([0-9]+([.][0-9]*)?|[.][0-9]+)$ ]]; then
+      echo "Error: Expected a number, got: $value" >&2
+      return 1
+    fi
+  done
+}
+
+_calc_aliases_percentage() {
+  if [ $# -lt 2 ] || [ $# -gt 3 ]; then
+    echo "Usage: calc-percentage <value> <total> | <value> <percent> % | <old> <new> change" >&2
+    return 1
+  fi
+  _calc_aliases_validate_numbers "$1" "$2" || return
+  local mode="${3:-ratio}" expression result
+  case "$mode" in
+    ratio) expression="($1 * 100) / $2" ;;
+    %) expression="($1 * $2) / 100" ;;
+    change) expression="(($2 - $1) * 100) / $1" ;;
+    *) echo "Error: Mode must be % or change, or omitted for a ratio." >&2; return 1 ;;
+  esac
+  result=$(_calc_aliases_evaluate "scale=2; $expression") || return
+  case "$mode" in
+    ratio) printf '%s is %s%% of %s\n' "$1" "$result" "$2" ;;
+    %) printf '%s%% of %s is %s\n' "$2" "$1" "$result" ;;
+    change) printf 'Change from %s to %s is %s%%\n' "$1" "$2" "$result" ;;
+  esac
+}
+
+alias calc-percentage='_calc_aliases_percentage' # Calculate a percentage, percentage value, or percentage change
+
+_calc_aliases_temperature() {
+  if [ $# -ne 3 ]; then
+    echo "Usage: calc-temperature <value> <from:C|F|K> <to:C|F|K>" >&2
+    return 1
+  fi
+  _calc_aliases_validate_numbers "$1" || return
+  local value="$1" from to celsius result suffix
+  from=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
+  to=$(printf '%s' "$3" | tr '[:lower:]' '[:upper:]')
+  case "$from:$to" in
+    [CFK]:[CFK]) ;;
+    *) echo "Error: Units must be C, F, or K." >&2; return 1 ;;
+  esac
+  if [ "$from" = "$to" ]; then
+    result="$value"
+  else
+    case "$from" in
+      C) celsius="$value" ;;
+      F) celsius="(($value - 32) * 5 / 9)" ;;
+      K) celsius="($value - 273.15)" ;;
+    esac
+    case "$to" in
+      C) result="$celsius" ;;
+      F) result="($celsius * 9 / 5) + 32" ;;
+      K) result="$celsius + 273.15" ;;
+    esac
+    result=$(_calc_aliases_evaluate "scale=2; $result") || return
+  fi
   case "$to" in
-    C) result="$celsius" ;;
-    F) result=$(echo "scale=2; ($celsius * 9/5) + 32" | bc -l) ;;
-    K) result=$(echo "scale=2; $celsius + 273.15" | bc -l) ;;
+    C) suffix='°C' ;;
+    F) suffix='°F' ;;
+    K) suffix=' K' ;;
   esac
+  printf '%s%s\n' "$result" "$suffix"
+}
 
-  # Output result with appropriate unit symbol
-  case "$to" in
-    C) echo "$result°C" ;;
-    F) echo "$result°F" ;;
-    K) echo "$result K" ;;
-  esac
-}' # Convert between temperature units
+alias calc-temperature='_calc_aliases_temperature' # Convert Celsius, Fahrenheit, or Kelvin (case-insensitive)
 
-# Help function
-### --- ###
+_calc_aliases_help() {
+  cat <<'HELP'
+Calculator aliases (math requires bc; base conversions require python3):
+  calc-basic <expression>                 Evaluate arithmetic, e.g. "1 / 8"
+  calc-scientific <expression>            Evaluate sqrt(x), s(x), c(x), l(x), e(x)
+  calc-base-convert <number> <from> <to>  Convert a non-negative integer, bases 2-36
+  calc-hex|calc-bin|calc-oct <decimal>     Convert decimal to hex, binary, or octal
+  calc-from-hex|calc-from-bin|calc-from-oct <number>
+                                         Convert back to decimal; 0x/0b prefixes accepted
+  calc-percentage <value> <total>         Calculate value as a percentage of total
+  calc-percentage <value> <percent> %     Calculate a percentage of value
+  calc-percentage <old> <new> change      Calculate percentage change
+  calc-temperature <value> <from> <to>    Convert C, F, or K; unit names ignore case
+HELP
+}
 
-alias calc-help='() {
-  echo "Calculator Aliases Help"
-  echo "======================="
-  echo ""
-  echo "Basic Calculations:"
-  echo "  calc-basic <expression>              - Basic calculator for math expressions"
-  echo ""
-  echo "Base Conversions:"
-  echo "  calc-hex <decimal>                   - Convert decimal to hexadecimal"
-  echo "  calc-bin <decimal>                   - Convert decimal to binary"
-  echo "  calc-oct <decimal>                   - Convert decimal to octal"
-  echo "  calc-from-hex <hex>                  - Convert hexadecimal to decimal"
-  echo "  calc-from-bin <binary>               - Convert binary to decimal"
-  echo "  calc-from-oct <octal>                - Convert octal to decimal"
-  echo "  calc-base-convert <num> <from> <to>  - Convert between arbitrary bases (2-36)"
-  echo ""
-  echo "Advanced Calculations:"
-  echo "  calc-scientific <expression>         - Scientific calculator with advanced functions"
-  echo "  calc-percentage <args...>            - Calculate percentages in various formats"
-  echo ""
-  echo "Unit Conversions:"
-  echo "  calc-temperature <val> <from> <to>   - Convert between temperature units (C/F/K)"
-  echo ""
-  echo "For more details on any command, run it without parameters to see usage information."
-}' # Display help information for all calculator aliases
+alias calc-help='_calc_aliases_help' # Display calculator commands and dependencies

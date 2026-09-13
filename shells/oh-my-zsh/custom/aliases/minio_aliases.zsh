@@ -27,7 +27,7 @@ _minio_validate_alias() {
 }
 
 # MinIO host management
-alias minio-add-host='() {
+_minio_aliases_minio_add_host() {
   echo "Add MinIO host configuration.\nUsage:\n minio-add-host <alias> <serverURL> [accessKey] [secretKey]"
 
   if [ $# -lt 2 ]; then
@@ -62,9 +62,11 @@ alias minio-add-host='() {
       return 1
     fi
   fi
-}'  # Add MinIO host configuration
+}
 
-alias minio-list-hosts='() {
+alias minio-add-host='_minio_aliases_minio_add_host'  # Add MinIO host configuration
+
+_minio_aliases_minio_list_hosts() {
   echo "List all configured MinIO hosts."
 
   if ! _minio_check_mc_installed; then
@@ -73,9 +75,11 @@ alias minio-list-hosts='() {
 
   echo "Listing all configured MinIO hosts..."
   mc config host ls
-}'  # List all configured MinIO hosts
+}
 
-alias minio-remove-host='() {
+alias minio-list-hosts='_minio_aliases_minio_list_hosts'  # List all configured MinIO hosts
+
+_minio_aliases_minio_remove_host() {
   echo "Remove MinIO host configuration.\nUsage:\n minio-remove-host <alias>"
 
   if [ $# -eq 0 ]; then
@@ -95,10 +99,12 @@ alias minio-remove-host='() {
     echo "Error: Unable to remove MinIO host \"$alias_name\"" >&2
     return 1
   fi
-}'  # Remove MinIO host configuration
+}
+
+alias minio-remove-host='_minio_aliases_minio_remove_host'  # Remove MinIO host configuration
 
 # Bucket and object operations
-alias minio-list='() {
+_minio_aliases_minio_list() {
   echo "List MinIO buckets or objects.\nUsage:\n minio-list <alias>[/bucketName[/objectPath]]"
 
   if [ $# -eq 0 ]; then
@@ -128,9 +134,11 @@ alias minio-list='() {
     echo "Error: Unable to list contents of \"$dir\", please check if the path is correct" >&2
     return 1
   fi
-}'  # List MinIO buckets or objects
+}
 
-alias minio-make-bucket='() {
+alias minio-list='_minio_aliases_minio_list'  # List MinIO buckets or objects
+
+_minio_aliases_minio_make_bucket() {
   echo "Create MinIO bucket.\nUsage:\n minio-make-bucket <alias> <bucketName>"
 
   if [ $# -lt 2 ]; then
@@ -158,9 +166,11 @@ alias minio-make-bucket='() {
     echo "Error: Unable to create bucket, it may already exist or you do not have sufficient permissions" >&2
     return 1
   fi
-}'  # Create MinIO bucket
+}
 
-alias minio-remove-bucket='() {
+alias minio-make-bucket='_minio_aliases_minio_make_bucket'  # Create MinIO bucket
+
+_minio_aliases_minio_remove_bucket() {
   echo "Delete MinIO bucket.\nUsage:\n minio-remove-bucket <alias> <bucketName> [--force]"
   echo "Options:\n --force  Force delete non-empty bucket"
 
@@ -204,9 +214,11 @@ alias minio-remove-bucket='() {
   fi
 
   echo "Bucket \"$bucket\" has been successfully deleted"
-}'  # Delete MinIO bucket
+}
 
-alias minio-copy='() {
+alias minio-remove-bucket='_minio_aliases_minio_remove_bucket'  # Delete MinIO bucket
+
+_minio_aliases_minio_copy() {
   echo "Copy MinIO object.\nUsage:\n minio-copy <sourcePath> <targetPath> [options]"
 
   if [ $# -lt 2 ]; then
@@ -250,9 +262,11 @@ alias minio-copy='() {
     echo "Error: Copy failed, please check the paths and permissions" >&2
     return 1
   fi
-}'  # Copy MinIO object
+}
 
-alias minio-remove='() {
+alias minio-copy='_minio_aliases_minio_copy'  # Copy MinIO object
+
+_minio_aliases_minio_remove() {
   echo "Delete MinIO object.\nUsage:\n minio-remove <alias> <objectPath> [--recursive]"
   echo "Options:\n --recursive  Recursively delete directory and its contents"
 
@@ -281,7 +295,8 @@ alias minio-remove='() {
 
   if [ -n "$recursive" ]; then
     echo "Warning: Using recursive mode, \"$alias_name/$object_path\" and all its contents will be deleted"
-    read -p "Confirm deletion? (y/n): " confirm
+    printf "%s" "Confirm deletion? (y/n): " >&2
+    read -r confirm || return 1
     if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
       echo "Operation cancelled"
       return 0
@@ -296,9 +311,11 @@ alias minio-remove='() {
     echo "Error: Delete failed, please check the paths and permissions" >&2
     return 1
   fi
-}'  # Delete MinIO object
+}
 
-alias minio-cat='() {
+alias minio-remove='_minio_aliases_minio_remove'  # Delete MinIO object
+
+_minio_aliases_minio_cat() {
   echo "View MinIO object content.\nUsage:\n minio-cat <alias> <objectPath>"
 
   if [ $# -lt 2 ]; then
@@ -328,9 +345,11 @@ alias minio-cat='() {
   fi
 
   echo "----------------------------------------"
-}'  # View MinIO object content
+}
 
-alias minio-share='() {
+alias minio-cat='_minio_aliases_minio_cat'  # View MinIO object content
+
+_minio_aliases_minio_share() {
   echo "Generate a shareable link for MinIO object.\nUsage:\n minio-share <alias> <objectPath> [expirationTime:24h]"
 
   if [ $# -lt 2 ]; then
@@ -361,9 +380,11 @@ alias minio-share='() {
     echo "Error: Unable to generate shareable link, please check the paths and permissions" >&2
     return 1
   fi
-}'  # Generate a shareable link for MinIO object
+}
 
-alias minio-find='() {
+alias minio-share='_minio_aliases_minio_share'  # Generate a shareable link for MinIO object
+
+_minio_aliases_minio_find() {
   echo "Find objects in MinIO.\nUsage:\n minio-find <alias>[/bucket] <pattern>"
 
   if [ $# -lt 2 ]; then
@@ -394,10 +415,12 @@ alias minio-find='() {
     echo "No matching objects found or an error occurred" >&2
     return 1
   fi
-}'  # Find objects in MinIO
+}
+
+alias minio-find='_minio_aliases_minio_find'  # Find objects in MinIO
 
 # Additional useful MinIO operations
-alias minio-sync='() {
+_minio_aliases_minio_sync() {
   echo "Synchronize files between local filesystem and MinIO or between MinIO locations.\nUsage:\n minio-sync <source> <target> [options]"
 
   if [ $# -lt 2 ]; then
@@ -446,9 +469,11 @@ alias minio-sync='() {
     echo "Error: Synchronization failed, please check the paths and permissions" >&2
     return 1
   fi
-}'  # Synchronize files between local filesystem and MinIO
+}
 
-alias minio-policy='() {
+alias minio-sync='_minio_aliases_minio_sync'  # Synchronize files between local filesystem and MinIO
+
+_minio_aliases_minio_policy() {
   echo "Manage bucket policies.\nUsage:\n minio-policy <command> <alias> <bucket> [policy]"
   echo "Commands:\n set    Set bucket policy\n get    Get bucket policy\n list   List all bucket policies\n remove Remove bucket policy"
   echo "Policies:\n public    Public read-only access\n download  Public download access\n upload    Public upload access\n none      No public access"
@@ -516,9 +541,11 @@ alias minio-policy='() {
       return 1
       ;;
   esac
-}'  # Manage bucket policies
+}
 
-alias minio-events='() {
+alias minio-policy='_minio_aliases_minio_policy'  # Manage bucket policies
+
+_minio_aliases_minio_events() {
   echo "Manage bucket events.\nUsage:\n minio-events <command> <alias> <bucket> [args...]"
   echo "Commands:\n add     Add a new bucket notification\n list    List bucket notifications\n remove  Remove a bucket notification"
 
@@ -582,9 +609,11 @@ alias minio-events='() {
       return 1
       ;;
   esac
-}'  # Manage bucket events
+}
 
-alias minio-encrypt='() {
+alias minio-events='_minio_aliases_minio_events'  # Manage bucket events
+
+_minio_aliases_minio_encrypt() {
   echo "Encrypt/Decrypt files.\nUsage:\n minio-encrypt <command> <source> <target> <passphrase>"
   echo "Commands:\n encrypt    Encrypt file\n decrypt    Decrypt file"
 
@@ -627,10 +656,12 @@ alias minio-encrypt='() {
       return 1
       ;;
   esac
-}'  # Encrypt/Decrypt files
+}
+
+alias minio-encrypt='_minio_aliases_minio_encrypt'  # Encrypt/Decrypt files
 
 # Help function for MinIO aliases
-alias minio-help='() {
+_minio_aliases_minio_help() {
   echo "MinIO Client (mc) Aliases Help"
   echo "============================="
   echo ""
@@ -656,4 +687,6 @@ alias minio-help='() {
   echo "  minio-encrypt        - Encrypt/Decrypt files"
   echo ""
   echo "For detailed usage of each command, run the command without arguments."
-}'  # Help function for MinIO aliases
+}
+
+alias minio-help='_minio_aliases_minio_help'  # Help function for MinIO aliases

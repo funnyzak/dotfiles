@@ -157,7 +157,7 @@ alias asg='() {
   echo "$results"
 }'
 
-alias omz-uninstall='() {
+_zsh_config_aliases_uninstall() {
   echo "Uninstall Oh-My-Zsh from your system."
   echo "Usage:"
   echo " omz-uninstall [-f|--force]"
@@ -232,7 +232,10 @@ alias omz-uninstall='() {
   echo "Thanks for trying out Oh My Zsh. It's been uninstalled."
   echo "Don't forget to restart your terminal!"
   return 0
-}'
+}
+
+alias omz-uninstall='_zsh_config_aliases_uninstall' # Uninstall Oh My Zsh
+
 
 alias omz-aedit='() {
   echo "Edit or create an alias script file in Oh-My-Zsh custom aliases directory."

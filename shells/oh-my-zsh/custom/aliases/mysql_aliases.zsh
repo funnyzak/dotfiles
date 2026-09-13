@@ -111,7 +111,7 @@ _mysql_dump_install_check() {
 }
 
 # Basic MySQL Operations
-alias myl='() {
+_mysql_aliases_myl() {
   echo "Lists all MySQL databases.\nUsage:\n myl [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -125,9 +125,11 @@ alias myl='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW DATABASES;\""
-}' # Lists all MySQL databases
+}
 
-alias mydb='() {
+alias myl='_mysql_aliases_myl' # Lists all MySQL databases
+
+_mysql_aliases_mydb() {
   echo "Connects to a MySQL database.\nUsage:\n mydb <database> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -147,9 +149,11 @@ alias mydb='() {
   local port="${5:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "$database"
-}' # Connects to a MySQL database
+}
 
-alias myq='() {
+alias mydb='_mysql_aliases_mydb' # Connects to a MySQL database
+
+_mysql_aliases_myq() {
   echo "Executes a SQL query on a MySQL database.\nUsage:\n myq <database> <query> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -171,9 +175,11 @@ alias myq='() {
   local port="${6:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"$query\""
-}' # Executes a SQL query on a MySQL database
+}
 
-alias myt='() {
+alias myq='_mysql_aliases_myq' # Executes a SQL query on a MySQL database
+
+_mysql_aliases_myt() {
   echo "Lists all tables in a MySQL database.\nUsage:\n myt <database> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -193,9 +199,11 @@ alias myt='() {
   local port="${5:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"SHOW TABLES;\""
-}' # Lists all tables in a MySQL database
+}
 
-alias mytd='() {
+alias myt='_mysql_aliases_myt' # Lists all tables in a MySQL database
+
+_mysql_aliases_mytd() {
   echo "Shows the structure of a MySQL table.\nUsage:\n mytd <database> <table> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -217,10 +225,12 @@ alias mytd='() {
   local port="${6:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"DESCRIBE \\\"$table\\\";\""
-}' # Shows the structure of a MySQL table
+}
+
+alias mytd='_mysql_aliases_mytd' # Shows the structure of a MySQL table
 
 # Database Backup and Restore
-alias mybackup='() {
+_mysql_aliases_mybackup() {
   echo "Backs up a MySQL database.\nUsage:\n mybackup <database> [output_file:database_name-YYYY-MM-DD.sql] [host:localhost] [user:root] [password] [port:3306] [options:--single-transaction --quick --lock-tables=false]"
 
   if ! _mysql_dump_install_check; then
@@ -252,9 +262,11 @@ alias mybackup='() {
     echo "Error: Backup failed"
     return 1
   fi
-}' # Backs up a MySQL database
+}
 
-alias mybackup-gz='() {
+alias mybackup='_mysql_aliases_mybackup' # Backs up a MySQL database
+
+_mysql_aliases_mybackup_gz() {
   echo "Backs up a MySQL database with gzip compression.\nUsage:\n mybackup-gz <database> [output_file:database_name-YYYY-MM-DD.sql.gz] [host:localhost] [user:root] [password] [port:3306] [options:--single-transaction --quick --lock-tables=false]"
 
   if ! _mysql_dump_install_check; then
@@ -303,9 +315,11 @@ alias mybackup-gz='() {
     echo "Error: Compressed backup failed"
     return 1
   fi
-}' # Backs up a MySQL database with gzip compression
+}
 
-alias mytbackup='() {
+alias mybackup-gz='_mysql_aliases_mybackup_gz' # Backs up a MySQL database with gzip compression
+
+_mysql_aliases_mytbackup() {
   echo "Backs up specific tables from a MySQL database.\nUsage:\n mytbackup <database> <table1 table2...> [output_file:database_name-tables-YYYY-MM-DD.sql] [host:localhost] [user:root] [password] [port:3306] [options:--single-transaction --quick --lock-tables=false]"
 
   if ! _mysql_dump_install_check; then
@@ -362,9 +376,11 @@ alias mytbackup='() {
     echo "Error: Table backup failed"
     return 1
   fi
-}' # Backs up specific tables from a MySQL database
+}
 
-alias myrestore='() {
+alias mytbackup='_mysql_aliases_mytbackup' # Backs up specific tables from a MySQL database
+
+_mysql_aliases_myrestore() {
   echo "Restores a MySQL database from a SQL dump file.\nUsage:\n myrestore <database> <dump_file> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -429,10 +445,12 @@ alias myrestore='() {
     echo "Error: Database restore failed"
     return 1
   fi
-}' # Restores a MySQL database from a SQL dump file
+}
+
+alias myrestore='_mysql_aliases_myrestore' # Restores a MySQL database from a SQL dump file
 
 # Database Creation and Management
-alias mycreate='() {
+_mysql_aliases_mycreate() {
   echo "Creates a new MySQL database.\nUsage:\n mycreate <database> [host:localhost] [user:root] [password] [port:3306] [charset:utf8mb4] [collation:utf8mb4_unicode_ci]"
 
   if ! _mysql_install_check; then
@@ -462,9 +480,11 @@ alias mycreate='() {
     echo "Error: Failed to create database \"$database\""
     return 1
   fi
-}' # Creates a new MySQL database
+}
 
-alias mydrop='() {
+alias mycreate='_mysql_aliases_mycreate' # Creates a new MySQL database
+
+_mysql_aliases_mydrop() {
   echo "Drops a MySQL database.\nUsage:\n mydrop <database> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -499,10 +519,12 @@ alias mydrop='() {
     echo "Error: Failed to drop database \"$database\""
     return 1
   fi
-}' # Drops a MySQL database
+}
+
+alias mydrop='_mysql_aliases_mydrop' # Drops a MySQL database
 
 # User Management
-alias myusers='() {
+_mysql_aliases_myusers() {
   echo "Lists MySQL users.\nUsage:\n myusers [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -516,9 +538,11 @@ alias myusers='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "mysql" "-e \"SELECT User, Host, plugin FROM user ORDER BY User, Host;\""
-}' # Lists MySQL users
+}
 
-alias mycreate-user='() {
+alias myusers='_mysql_aliases_myusers' # Lists MySQL users
+
+_mysql_aliases_mycreate_user() {
   echo "Creates a new MySQL user.\nUsage:\n mycreate-user <username> <password> [host:%] [privileges:ALL] [database:*] [grant_option:false] [admin_host:localhost] [admin_user:root] [admin_password] [admin_port:3306]"
 
   if ! _mysql_install_check; then
@@ -578,9 +602,11 @@ alias mycreate-user='() {
     echo "Error: Failed to create user \"$username\"@\"$user_host\""
     return 1
   fi
-}' # Creates a new MySQL user
+}
 
-alias mydrop-user='() {
+alias mycreate-user='_mysql_aliases_mycreate_user' # Creates a new MySQL user
+
+_mysql_aliases_mydrop_user() {
   echo "Drops a MySQL user.\nUsage:\n mydrop-user <username> [host:%] [admin_host:localhost] [admin_user:root] [admin_password] [admin_port:3306]"
 
   if ! _mysql_install_check; then
@@ -623,10 +649,12 @@ alias mydrop-user='() {
     echo "Error: Failed to drop user \"$username\"@\"$user_host\""
     return 1
   fi
-}' # Drops a MySQL user
+}
+
+alias mydrop-user='_mysql_aliases_mydrop_user' # Drops a MySQL user
 
 # Performance Monitoring
-alias myps='() {
+_mysql_aliases_myps() {
   echo "Shows MySQL process list.\nUsage:\n myps [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -640,9 +668,11 @@ alias myps='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW PROCESSLIST;\""
-}' # Shows MySQL process list
+}
 
-alias mystatus='() {
+alias myps='_mysql_aliases_myps' # Shows MySQL process list
+
+_mysql_aliases_mystatus() {
   echo "Shows MySQL server status.\nUsage:\n mystatus [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -656,9 +686,11 @@ alias mystatus='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW STATUS;\""
-}' # Shows MySQL server status
+}
 
-alias myvars='() {
+alias mystatus='_mysql_aliases_mystatus' # Shows MySQL server status
+
+_mysql_aliases_myvars() {
   echo "Shows MySQL server variables.\nUsage:\n myvars [pattern] [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -677,9 +709,11 @@ alias myvars='() {
   else
     __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW VARIABLES;\""
   fi
-}' # Shows MySQL server variables
+}
 
-alias myengines='() {
+alias myvars='_mysql_aliases_myvars' # Shows MySQL server variables
+
+_mysql_aliases_myengines() {
   echo "Shows MySQL storage engines.\nUsage:\n myengines [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -693,9 +727,11 @@ alias myengines='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW ENGINES;\""
-}' # Shows MySQL storage engines
+}
 
-alias myversion='() {
+alias myengines='_mysql_aliases_myengines' # Shows MySQL storage engines
+
+_mysql_aliases_myversion() {
   echo "Shows MySQL server version.\nUsage:\n myversion [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -709,9 +745,11 @@ alias myversion='() {
   local port="${4:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SELECT VERSION();\""
-}' # Shows MySQL server version
+}
 
-alias myslow='() {
+alias myversion='_mysql_aliases_myversion' # Shows MySQL server version
+
+_mysql_aliases_myslow() {
   echo "Shows MySQL slow query log.\nUsage:\n myslow [limit:10] [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -726,9 +764,11 @@ alias myslow='() {
   local port="${5:-3306}"
 
   __mysql_connect "$host" "$user" "$password" "$port" "" "-e \"SHOW VARIABLES LIKE '%slow_query%'; SELECT * FROM mysql.slow_log ORDER BY start_time DESC LIMIT $limit;\""
-}' # Shows MySQL slow query log
+}
 
-alias mycheck='() {
+alias myslow='_mysql_aliases_myslow' # Shows MySQL slow query log
+
+_mysql_aliases_mycheck() {
   echo "Checks MySQL table status.\nUsage:\n mycheck <database> [table] [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -755,9 +795,11 @@ alias mycheck='() {
     echo "Checking all tables in database \"$database\"..."
     __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"SHOW TABLE STATUS;\""
   fi
-}' # Checks MySQL table status
+}
 
-alias myrepair='() {
+alias mycheck='_mysql_aliases_mycheck' # Checks MySQL table status
+
+_mysql_aliases_myrepair() {
   echo "Repairs MySQL table.\nUsage:\n myrepair <database> <table> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -780,9 +822,11 @@ alias myrepair='() {
 
   echo "Repairing table \"$table\" in database \"$database\"..."
   __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"REPAIR TABLE \\\"$table\\\";\""
-}' # Repairs MySQL table
+}
 
-alias myoptimize='() {
+alias myrepair='_mysql_aliases_myrepair' # Repairs MySQL table
+
+_mysql_aliases_myoptimize() {
   echo "Optimizes MySQL table.\nUsage:\n myoptimize <database> <table> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -805,9 +849,11 @@ alias myoptimize='() {
 
   echo "Optimizing table \"$table\" in database \"$database\"..."
   __mysql_connect "$host" "$user" "$password" "$port" "$database" "-e \"OPTIMIZE TABLE \\\"$table\\\";\""
-}' # Optimizes MySQL table
+}
 
-alias mysize='() {
+alias myoptimize='_mysql_aliases_myoptimize' # Optimizes MySQL table
+
+_mysql_aliases_mysize() {
   echo "Shows MySQL database size.\nUsage:\n mysize [database] [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -828,9 +874,11 @@ alias mysize='() {
     echo "Calculating size of all databases..."
     __mysql_connect "$host" "$user" "$password" "$port" "information_schema" "-e \"SELECT table_schema AS 'Database', ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS 'Size (MB)' FROM information_schema.tables GROUP BY table_schema;\""
   fi
-}' # Shows MySQL database size
+}
 
-alias mytsize='() {
+alias mysize='_mysql_aliases_mysize' # Shows MySQL database size
+
+_mysql_aliases_mytsize() {
   echo "Shows MySQL table sizes.\nUsage:\n mytsize <database> [host:localhost] [user:root] [password] [port:3306]"
 
   if ! _mysql_install_check; then
@@ -851,10 +899,12 @@ alias mytsize='() {
 
   echo "Calculating table sizes in database \"$database\"..."
   __mysql_connect "$host" "$user" "$password" "$port" "information_schema" "-e \"SELECT table_name AS 'Table', ROUND(((data_length + index_length) / 1024 / 1024), 2) AS 'Size (MB)' FROM information_schema.tables WHERE table_schema = '$database' ORDER BY (data_length + index_length) DESC;\""
-}' # Shows MySQL table sizes
+}
+
+alias mytsize='_mysql_aliases_mytsize' # Shows MySQL table sizes
 
 # MySQL Help Function
-alias mysql-help='() {
+_mysql_aliases_mysql_help() {
   # Define colors
   local reset="\033[0m"
   local bold="\033[1m"
@@ -906,4 +956,6 @@ alias mysql-help='() {
   echo "  ${green}mytsize${reset}          - Show MySQL table sizes"
   echo ""
   echo "${yellow}For detailed usage of each command, run the command without arguments.${reset}"
-}' # MySQL aliases help function
+}
+
+alias mysql-help='_mysql_aliases_mysql_help' # MySQL aliases help function

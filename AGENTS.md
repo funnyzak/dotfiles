@@ -149,8 +149,8 @@ cd utilities/python && python script_name.py
 ### 添加新别名
 1. 参考 [ZSHRC_ALIASES_GUIDE.md](docs/ZSHRC_ALIASES_GUIDE.md)
 2. 在 `shells/oh-my-zsh/custom/aliases/` 创建文件
-3. 使用函数格式：`alias name='() { ... }'`
-4. 测试：`bash -n file.zsh` && `source ~/.zshrc`
+3. 简单命令保留普通别名；复杂操作使用 `_category_aliases_name() { ... }` 与 `alias name='_category_aliases_name'`
+4. 测试：`zsh -n file.zsh`，在干净的 `zsh -f` 中验证受影响入口；兼容 Bash 的文件另运行 `bash -n file.zsh`
 
 ### 详细指导索引
 - **Zsh 别名开发**：[docs/ZSHRC_ALIASES_GUIDE.md](docs/ZSHRC_ALIASES_GUIDE.md)

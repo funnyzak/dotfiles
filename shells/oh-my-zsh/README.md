@@ -20,6 +20,7 @@ The Oh My Zsh configuration is organized into the following categories:
   - [Utility Scripts](#utility-scripts)
     - [Oh My Zsh Installer](#oh-my-zsh-installer)
     - [Aliases Installer](#aliases-installer)
+    - [Alias Regression Checks](#alias-regression-checks)
   - [Usage](#usage)
 
 ## Custom Components
@@ -37,7 +38,48 @@ The `custom/aliases/` directory contains a collection of alias files for various
 - `vps_aliases.zsh`: Linux VPS helpers for NodeQuality, YABS, Alibaba Cloud ossutil installation, vps-audit, and quick server inspection
 - `upload_aliases.zsh`: File upload helpers, including `upload-catbox`, `upload-litterbox`, `upload-freeimage`, and `upload-imgloc` for public file/image hosting
 
+Follow the [Zshrc Aliases Development Guide](../../docs/ZSHRC_ALIASES_GUIDE.md) for concise wrappers, shared workflows, and compatibility checks.
+
 To add new aliases, create a `.zsh` file in the `~/.oh-my-zsh/custom/aliases/` directory and add it to the `install_omz_aliases.sh` script for management.
+
+Run `aliases-help` to list installed categories, `aliases-help docker` to show commands in matching categories, or `aliases-help -v docker` to include file paths. Discovery includes symbolic links. After editing, use `aliases-reload docker` for one category, `aliases-reload docker calc` for several, or `aliases-reload` for all installed alias files in the current shell. These commands use `$ZSH_CUSTOM/aliases`, falling back to `${ZSH:-$HOME/.oh-my-zsh}/custom/aliases`.
+
+`cs [arguments...]` downloads a command cheatsheet with Gitee-to-GitHub fallback; `cs2 [arguments...]` uses GitHub directly. Both forward arguments and clean up their temporary download. Set `REPO_BRANCH` to select a cheatsheet branch (default: `main`).
+
+Related operations now share concise entrypoints; existing shortcut names remain available:
+
+| Command | Usage |
+| --- | --- |
+| `ado-convert` | `ado-convert <mp3\|wav\|ogg> <audio_file> [bitrate\|sample_rate\|quality]` |
+| `img-join` | `img-join <horizontal\|vertical> <output_file> <image1> <image2> [more_images...]` |
+| `bria-edit` | `bria-edit <remove-bg\|blur-bg\|erase-fg\|crop> <image_path_or_url> [output_path]` |
+| `req-send` | `req-send <GET\|POST\|PUT\|DELETE\|PATCH\|HEAD> <url> [json_data] [curl_options...]` |
+| `domain-dns` | `domain-dns <domain> [record_type:ALL]` |
+| `nc-listen` | `nc-listen <port> [--udp] [--verbose]` |
+| `mvn-build` | `mvn-build <clean\|compile\|package\|install\|deploy\|verify\|clean-install\|clean-package> [directory:.] [skip_tests:false]` |
+| `brew-manage` | `brew-manage <install\|uninstall\|search\|info\|list\|upgrade\|cleanup> [arguments...]` |
+| `du-depth` | `du-depth <depth> [directory:.] [--sort]` |
+| `tree-depth` | `tree-depth <depth> [directory:.]` |
+| `calc-hash` | `calc-hash <md5\|sha1\|sha256\|sha512> <file> [...]` |
+| `calc-base-convert` | `calc-base-convert <number> <from_base:2-36> <to_base:2-36>` |
+| `dcompose` | `dcompose <compose_command> [native_options...]` |
+| `web-json-check` | `web-json-check [json]` or `cat input.json \| web-json-check` |
+
+`req-send` requires JSON data for POST, PUT, and PATCH; GET, DELETE, and HEAD forward the remaining arguments directly to curl. To sort sizes in the current directory, use `du-depth 2 --sort`; an explicit directory goes before `--sort`.
+
+Calculator arithmetic requires `bc`; base conversion requires `python3` and accepts non-negative integers. Run `calc-help` for percentage modes, temperature conversion, and the existing base-conversion shortcuts.
+
+`web-json-check` succeeds only for one valid JSON value. JSON formatting and encoding helpers accept arguments or stdin; Base64 and URL encoding preserve trailing newlines from piped input. `md-convert` supports `--` before filenames beginning with a dash, `-q` for quiet progress, and `-e` for converter diagnostics on stderr. A failed conversion preserves existing Markdown output. Directory and symbolic-link output targets are rejected, leaving links and their targets unchanged.
+
+On macOS, `mac-brew-list --casks --versions` forwards native list options after the group selector; no arguments list both formulae and casks. Package setup commands continue through their package lists but return nonzero if any installation fails. `mac-brew-update` stops at the first failed maintenance step.
+
+Docker Compose shortcuts use native configuration discovery, including `compose.yaml`, `COMPOSE_FILE`, and parent directories. `dbash`/`dcbash` fall back from Bash to sh only when no command is specified; explicit commands and their arguments execute once. `dbuild <Dockerfile> <image:tag> [build-options...]` forwards additional build options. Application launch shortcuts support `--help`/`-h`; some launch with defaults when called without arguments. Run `dkr-help` for the command index.
+
+`dinstall` executes the installer only after a successful download. `dchangedir` requires Linux root access, systemd, and `jq`; `dchangedir --info` only reads the current data root. Configuration updates preserve other JSON keys and reject symbolic-link configuration files.
+
+`img-join` and its horizontal/vertical shortcuts fail if any input image is invalid, so an incomplete image set is not silently accepted. `fs-big` and `fs-small` scan once and show matching files without the previous repeated directory-summary scans.
+
+`ado-dir-to-mp3`, `ado-batch-volume`, and `vdo-compress-dir` continue through remaining files after a processing failure, then return the first failure status. `img-info` and `img-metadata` accept multiple image paths and support both ImageMagick 7 and the ImageMagick 6 `identify` command.
 
 `security_aliases.zsh` is included in the default alias installation. Run `security-help` after installation for the full command reference.
 
@@ -192,6 +234,10 @@ curl -fsSL https://cdn.jsdelivr.net/gh/funnyzak/dotfiles@main/shells/oh-my-zsh/t
 - `-f, --force`: Force download even if directory doesn't exist
 - `-u, --url URL`: Specify custom repository URL
 - `-s, --default-list LIST`: Custom default alias list (comma-separated)
+
+### Alias Validation
+
+Use syntax checks, clean-shell loading, and direct command checks as described in the [validation guide](../../docs/ZSHRC_ALIASES_GUIDE.md#compatibility-and-validation).
 
 ## Usage
 

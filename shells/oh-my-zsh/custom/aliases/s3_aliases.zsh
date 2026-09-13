@@ -98,7 +98,7 @@ _s3_get_default_region() {
 }
 
 # S3 Configuration Management
-alias s3-cfg-aws='() {
+_s3_aliases_s3_cfg_aws() {
   echo "Configure AWS CLI profile for S3 access.\nUsage:\n s3-cfg-aws [profile_name:default]\nParameters:\n profile_name: AWS profile name to configure"
 
   if ! _s3_check_aws_installed; then
@@ -118,9 +118,11 @@ alias s3-cfg-aws='() {
     _s3_show_error "Failed to configure AWS CLI profile."
     return 1
   fi
-}' # Configure AWS CLI profile for S3 access
+}
 
-alias s3-cfg-s3cmd='() {
+alias s3-cfg-aws='_s3_aliases_s3_cfg_aws' # Configure AWS CLI profile for S3 access
+
+_s3_aliases_s3_cfg_s3cmd() {
   echo "Configure s3cmd for S3 access.\nUsage:\n s3-cfg-s3cmd"
 
   if ! _s3_check_s3cmd_installed; then
@@ -137,9 +139,11 @@ alias s3-cfg-s3cmd='() {
     _s3_show_error "Failed to configure s3cmd."
     return 1
   fi
-}' # Configure s3cmd for S3 access
+}
 
-alias s3-cfg-rclone='() {
+alias s3-cfg-s3cmd='_s3_aliases_s3_cfg_s3cmd' # Configure s3cmd for S3 access
+
+_s3_aliases_s3_cfg_rclone() {
   echo "Configure rclone for S3 access.\nUsage:\n s3-cfg-rclone [remote_name:s3]"
 
   if ! _s3_check_rclone_installed; then
@@ -159,9 +163,11 @@ alias s3-cfg-rclone='() {
     _s3_show_error "Failed to configure rclone remote."
     return 1
   fi
-}' # Configure rclone for S3 access
+}
 
-alias s3-profiles='() {
+alias s3-cfg-rclone='_s3_aliases_s3_cfg_rclone' # Configure rclone for S3 access
+
+_s3_aliases_s3_profiles() {
   echo "List configured S3 profiles across different tools.\nUsage:\n s3-profiles [--tool <aws|s3cmd|rclone>]"
 
   local tool=""
@@ -206,10 +212,12 @@ alias s3-profiles='() {
       echo "Default rclone remote: $(_s3_get_default_profile rclone)"
     fi
   fi
-}' # List configured S3 profiles across different tools
+}
+
+alias s3-profiles='_s3_aliases_s3_profiles' # List configured S3 profiles across different tools
 
 # Bucket Operations
-alias s3-ls='() {
+_s3_aliases_s3_ls() {
   echo "List S3 buckets or objects.\nUsage:\n s3-ls [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [bucket_name] [prefix]"
 
   local profile=""
@@ -218,23 +226,22 @@ alias s3-ls='() {
   local prefix=""
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -259,7 +266,7 @@ alias s3-ls='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Set default profile if not specified
@@ -338,9 +345,11 @@ alias s3-ls='() {
     _s3_show_error "Failed to list S3 resources."
     return 1
   fi
-}' # List S3 buckets or objects
+}
 
-alias s3-mb='() {
+alias s3-ls='_s3_aliases_s3_ls' # List S3 buckets or objects
+
+_s3_aliases_s3_mb() {
   echo "Create a new S3 bucket.\nUsage:\n s3-mb <bucket_name> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--region <region_name>]"
 
   local bucket=""
@@ -349,23 +358,22 @@ alias s3-mb='() {
   local region=""
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -376,9 +384,9 @@ alias s3-mb='() {
         fi
         ;;
       --region)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          region="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          region="$1"
         else
           _s3_show_error "Missing value for --region option."
           return 1
@@ -397,7 +405,7 @@ alias s3-mb='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if bucket name is provided
@@ -470,9 +478,11 @@ alias s3-mb='() {
       fi
       ;;
   esac
-}' # Create a new S3 bucket
+}
 
-alias s3-rb='() {
+alias s3-mb='_s3_aliases_s3_mb' # Create a new S3 bucket
+
+_s3_aliases_s3_rb() {
   echo "Remove an S3 bucket.\nUsage:\n s3-rb <bucket_name> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--force]"
 
   local bucket=""
@@ -481,23 +491,22 @@ alias s3-rb='() {
   local force=false
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -523,7 +532,7 @@ alias s3-rb='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if bucket name is provided
@@ -564,7 +573,8 @@ alias s3-rb='() {
 
   if [ "$force" = true ]; then
     echo "Warning: Using force mode. All objects in bucket $bucket will be deleted."
-    read -p "Are you sure you want to continue? (y/n): " confirm
+    printf "%s" "Are you sure you want to continue? (y/n): " >&2
+    read -r confirm || return 1
     if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
       echo "Operation cancelled."
       return 0
@@ -630,11 +640,19 @@ alias s3-rb='() {
       fi
       ;;
   esac
-}' # Remove an S3 bucket
+}
+
+alias s3-rb='_s3_aliases_s3_rb' # Remove an S3 bucket
 
 # Object Operations
-alias s3-cp='() {
-  echo "Copy files to/from S3.\nUsage:\n s3-cp <source> <destination> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--recursive]"
+_s3_transfer() {
+  local operation="$1"
+  shift
+  if [[ "$1" == -h || "$1" == --help || $# -eq 0 ]]; then
+    echo "Usage: s3-$operation <source> <destination> [--profile NAME] [--tool aws|s3cmd|rclone] [--recursive]"
+    [[ $# -gt 0 ]]
+    return $?
+  fi
 
   local source=""
   local destination=""
@@ -643,23 +661,22 @@ alias s3-cp='() {
   local recursive=false
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -687,15 +704,15 @@ alias s3-cp='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if source and destination are provided
   if [ -z "$source" ] || [ -z "$destination" ]; then
     _s3_show_error "Both source and destination are required."
-    echo "Example: s3-cp file.txt s3://my-bucket/file.txt" >&2
-    echo "         s3-cp s3://my-bucket/file.txt file.txt" >&2
-    echo "         s3-cp s3://my-bucket/folder/ local-folder/ --recursive" >&2
+    echo "Example: s3-$operation file.txt s3://my-bucket/file.txt" >&2
+    echo "         s3-$operation s3://my-bucket/file.txt file.txt" >&2
+    echo "         s3-$operation s3://my-bucket/folder/ local-folder/ --recursive" >&2
     return 1
   fi
 
@@ -729,242 +746,29 @@ alias s3-cp='() {
       ;;
   esac
 
-  echo "Copying from $source to $destination using $tool with profile $profile..."
+  echo "$operation from $source to $destination using $tool with profile $profile..."
 
-  # Execute the appropriate command based on the tool and recursive flag
+  local transfer_args=()
   case "$tool" in
-    aws)
-      local recursive_flag=""
-      if [ "$recursive" = true ]; then
-        recursive_flag="--recursive"
-      fi
-
-      if aws s3 cp "$source" "$destination" $recursive_flag --profile "$profile"; then
-        echo "Copy operation completed successfully."
-      else
-        _s3_show_error "Failed to copy from $source to $destination."
-        return 1
-      fi
-      ;;
-    s3cmd)
-      local recursive_flag=""
-      if [ "$recursive" = true ]; then
-        recursive_flag="--recursive"
-      fi
-
-      if s3cmd cp "$source" "$destination" $recursive_flag; then
-        echo "Copy operation completed successfully."
-      else
-        _s3_show_error "Failed to copy from $source to $destination."
-        return 1
-      fi
-      ;;
+    aws) transfer_args=(aws s3 "$operation" "$source" "$destination" --profile "$profile") ;;
+    s3cmd) transfer_args=(s3cmd "$operation" "$source" "$destination") ;;
     rclone)
-      if [ "$recursive" = true ]; then
-        # For rclone, we need to handle s3:// URLs differently
-        local src_modified="$source"
-        local dst_modified="$destination"
-
-        # Convert s3:// URLs to rclone format
-        if [[ "$source" == s3://* ]]; then
-          src_modified="$profile:${source#s3://}"
-        fi
-
-        if [[ "$destination" == s3://* ]]; then
-          dst_modified="$profile:${destination#s3://}"
-        fi
-
-        if rclone copy "$src_modified" "$dst_modified"; then
-          echo "Copy operation completed successfully."
-        else
-          _s3_show_error "Failed to copy from $source to $destination."
-          return 1
-        fi
-      else
-        # For non-recursive copy with rclone
-        local src_modified="$source"
-        local dst_modified="$destination"
-
-        # Convert s3:// URLs to rclone format
-        if [[ "$source" == s3://* ]]; then
-          src_modified="$profile:${source#s3://}"
-        fi
-
-        if [[ "$destination" == s3://* ]]; then
-          dst_modified="$profile:${destination#s3://}"
-        fi
-
-        if rclone copyto "$src_modified" "$dst_modified"; then
-          echo "Copy operation completed successfully."
-        else
-          _s3_show_error "Failed to copy from $source to $destination."
-          return 1
-        fi
-      fi
+      local remote_operation=copy
+      [[ "$operation" == mv ]] && remote_operation=move
+      [[ "$recursive" == true ]] || remote_operation="${remote_operation}to"
+      [[ "$source" == s3://* ]] && source="$profile:${source#s3://}"
+      [[ "$destination" == s3://* ]] && destination="$profile:${destination#s3://}"
+      transfer_args=(rclone "$remote_operation" "$source" "$destination")
       ;;
   esac
-}' # Copy files to/from S3
+  [[ "$tool" != rclone && "$recursive" == true ]] && transfer_args+=(--recursive)
+  "${transfer_args[@]}"
+}
 
-alias s3-mv='() {
-  echo "Move files to/from S3.\nUsage:\n s3-mv <source> <destination> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--recursive]"
+alias s3-cp='_s3_transfer cp' # Copy files to/from S3
+alias s3-mv='_s3_transfer mv' # Move files to/from S3
 
-  local source=""
-  local destination=""
-  local profile=""
-  local tool="aws"
-  local recursive=false
-
-  # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
-    case "$arg" in
-      --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
-        else
-          _s3_show_error "Missing value for --profile option."
-          return 1
-        fi
-        ;;
-      --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
-          if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
-            _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
-            return 1
-          fi
-        else
-          _s3_show_error "Missing value for --tool option."
-          return 1
-        fi
-        ;;
-      --recursive)
-        recursive=true
-        ;;
-      --*)
-        _s3_show_error "Unknown option: $arg"
-        return 1
-        ;;
-      *)
-        if [ -z "$source" ]; then
-          source="$arg"
-        elif [ -z "$destination" ]; then
-          destination="$arg"
-        else
-          _s3_show_error "Too many arguments."
-          return 1
-        fi
-        ;;
-    esac
-    i=$((i+1))
-  done
-
-  # Check if source and destination are provided
-  if [ -z "$source" ] || [ -z "$destination" ]; then
-    _s3_show_error "Both source and destination are required."
-    echo "Example: s3-mv file.txt s3://my-bucket/file.txt" >&2
-    echo "         s3-mv s3://my-bucket/file.txt file.txt" >&2
-    echo "         s3-mv s3://my-bucket/folder/ local-folder/ --recursive" >&2
-    return 1
-  fi
-
-  # Set default profile if not specified
-  if [ -z "$profile" ]; then
-    profile="$(_s3_get_default_profile $tool)"
-  fi
-
-  # Check if the required tool is installed
-  case "$tool" in
-    aws)
-      if ! _s3_check_aws_installed; then return 1; fi
-      if ! _s3_validate_profile "$profile" "aws"; then
-        # Only warn, do not block execution
-        :
-      fi
-      ;;
-    s3cmd)
-      if ! _s3_check_s3cmd_installed; then return 1; fi
-      if ! _s3_validate_profile "$profile" "s3cmd"; then
-        # Only warn, do not block execution
-        :
-      fi
-      ;;
-    rclone)
-      if ! _s3_check_rclone_installed; then return 1; fi
-      if ! _s3_validate_profile "$profile" "rclone"; then
-        # Only warn, do not block execution
-        :
-      fi
-      ;;
-  esac
-
-  echo "Moving from $source to $destination using $tool with profile $profile..."
-
-  # Execute the appropriate command based on the tool and recursive flag
-  case "$tool" in
-    aws)
-      local recursive_flag=""
-      if [ "$recursive" = true ]; then
-        recursive_flag="--recursive"
-      fi
-
-      if aws s3 mv "$source" "$destination" $recursive_flag --profile "$profile"; then
-        echo "Move operation completed successfully."
-      else
-        _s3_show_error "Failed to move from $source to $destination."
-        return 1
-      fi
-      ;;
-    s3cmd)
-      local recursive_flag=""
-      if [ "$recursive" = true ]; then
-        recursive_flag="--recursive"
-      fi
-
-      if s3cmd mv "$source" "$destination" $recursive_flag; then
-        echo "Move operation completed successfully."
-      else
-        _s3_show_error "Failed to move from $source to $destination."
-        return 1
-      fi
-      ;;
-    rclone)
-      # For rclone, we need to handle s3:// URLs differently
-      local src_modified="$source"
-      local dst_modified="$destination"
-
-      # Convert s3:// URLs to rclone format
-      if [[ "$source" == s3://* ]]; then
-        src_modified="$profile:${source#s3://}"
-      fi
-
-      if [[ "$destination" == s3://* ]]; then
-        dst_modified="$profile:${destination#s3://}"
-      fi
-
-      if [ "$recursive" = true ]; then
-        if rclone move "$src_modified" "$dst_modified"; then
-          echo "Move operation completed successfully."
-        else
-          _s3_show_error "Failed to move from $source to $destination."
-          return 1
-        fi
-      else
-        if rclone moveto "$src_modified" "$dst_modified"; then
-          echo "Move operation completed successfully."
-        else
-          _s3_show_error "Failed to move from $source to $destination."
-          return 1
-        fi
-      fi
-      ;;
-  esac
-}' # Move files to/from S3
-
-alias s3-rm='() {
+_s3_aliases_s3_rm() {
   echo "Remove objects from S3.\nUsage:\n s3-rm <s3_path> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--recursive]"
 
   local s3_path=""
@@ -973,23 +777,22 @@ alias s3-rm='() {
   local recursive=false
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -1015,7 +818,7 @@ alias s3-rm='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if S3 path is provided
@@ -1058,7 +861,8 @@ alias s3-rm='() {
 
   if [ "$recursive" = true ]; then
     echo "Warning: Using recursive mode. All objects under $s3_path will be deleted."
-    read -p "Are you sure you want to continue? (y/n): " confirm
+    printf "%s" "Are you sure you want to continue? (y/n): " >&2
+    read -r confirm || return 1
     if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
       echo "Operation cancelled."
       return 0
@@ -1121,9 +925,11 @@ alias s3-rm='() {
       fi
       ;;
   esac
-}' # Remove objects from S3
+}
 
-alias s3-sync='() {
+alias s3-rm='_s3_aliases_s3_rm' # Remove objects from S3
+
+_s3_aliases_s3_sync() {
   echo "Synchronize directories to/from S3.\nUsage:\n s3-sync <source> <destination> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>] [--delete]"
 
   local source=""
@@ -1133,23 +939,22 @@ alias s3-sync='() {
   local delete=false
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -1177,7 +982,7 @@ alias s3-sync='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if source and destination are provided
@@ -1220,8 +1025,9 @@ alias s3-sync='() {
   esac
 
   if [ "$delete" = true ]; then
-    echo "Warning: Using delete mode. Files in the destination that don"t exist in the source will be deleted."
-    read -p "Are you sure you want to continue? (y/n): " confirm
+    echo "Warning: Using delete mode. Files in the destination that don't exist in the source will be deleted."
+    printf "%s" "Are you sure you want to continue? (y/n): " >&2
+    read -r confirm || return 1
     if [ "$confirm" != "y" ] && [ "$confirm" != "Y" ]; then
       echo "Operation cancelled."
       return 0
@@ -1285,9 +1091,11 @@ alias s3-sync='() {
       fi
       ;;
   esac
-}' # Synchronize directories to/from S3
+}
 
-alias s3-cat='() {
+alias s3-sync='_s3_aliases_s3_sync' # Synchronize directories to/from S3
+
+_s3_aliases_s3_cat() {
   echo "View S3 object content.\nUsage:\n s3-cat <s3_path> [--profile <profile_name>] [--tool <aws|s3cmd|rclone>]"
 
   local s3_path=""
@@ -1295,23 +1103,22 @@ alias s3-cat='() {
   local tool="aws"
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --tool)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          tool="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          tool="$1"
           if [ "$tool" != "aws" ] && [ "$tool" != "s3cmd" ] && [ "$tool" != "rclone" ]; then
             _s3_show_error "Invalid tool specified. Use \"aws\", \"s3cmd\", or \"rclone\"."
             return 1
@@ -1334,7 +1141,7 @@ alias s3-cat='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if S3 path is provided
@@ -1412,9 +1219,11 @@ alias s3-cat='() {
   esac
 
   echo "----------------------------------------"
-}' # View S3 object content
+}
 
-alias s3-presign='() {
+alias s3-cat='_s3_aliases_s3_cat' # View S3 object content
+
+_s3_aliases_s3_presign() {
   echo "Generate a pre-signed URL for S3 object.\nUsage:\n s3-presign <s3_path> [--profile <profile_name>] [--expires <seconds:3600>]"
 
   local s3_path=""
@@ -1422,23 +1231,22 @@ alias s3-presign='() {
   local expires=3600
 
   # Parse arguments
-  local i=1
-  while [ $i -le $# ]; do
-    local arg="${!i}"
+  while [ $# -gt 0 ]; do
+    local arg="$1"
     case "$arg" in
       --profile)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          profile="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          profile="$1"
         else
           _s3_show_error "Missing value for --profile option."
           return 1
         fi
         ;;
       --expires)
-        i=$((i+1))
-        if [ $i -le $# ]; then
-          expires="${!i}"
+        shift
+        if [ $# -gt 0 ]; then
+          expires="$1"
           if ! [[ "$expires" =~ ^[0-9]+$ ]]; then
             _s3_show_error "Expiration time must be a positive integer."
             return 1
@@ -1461,7 +1269,7 @@ alias s3-presign='() {
         fi
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Check if S3 path is provided
@@ -1507,10 +1315,12 @@ alias s3-presign='() {
     _s3_show_error "Failed to generate pre-signed URL for $s3_path."
     return 1
   fi
-}' # Generate a pre-signed URL for S3 object
+}
+
+alias s3-presign='_s3_aliases_s3_presign' # Generate a pre-signed URL for S3 object
 
 # Help function
-alias s3-help='() {
+_s3_aliases_s3_help() {
   echo "S3 Protocol Aliases Help\n"
   echo "These aliases provide a unified interface to work with S3-compatible storage services"
   echo "using different tools contains AWS CLI, s3cmd, and rclone."
@@ -1551,4 +1361,6 @@ alias s3-help='() {
   echo "  s3-cp file.txt s3://my-bucket/         - Upload file using AWS CLI"
   echo "  s3-sync local-dir/ s3://my-bucket/dir/ - Sync local directory to S3"
   echo "  s3-presign s3://my-bucket/file.txt     - Generate pre-signed URL valid for 1 hour"
-}' # S3 help function
+}
+
+alias s3-help='_s3_aliases_s3_help' # S3 help function

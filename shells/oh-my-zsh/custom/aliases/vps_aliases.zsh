@@ -139,104 +139,61 @@ _run_command_with_output_vps_aliases() {
   return 0
 }
 
-_run_nodequality_vps_aliases() {
-  local output_target="$1"
-  local script_cache=""
-  local exit_code=0
-
-  shift
-
-  script_cache="$(mktemp "${TMPDIR:-/tmp}/nodequality.XXXXXX")" || {
-    _show_error_vps_aliases "Failed to allocate temporary workspace for NodeQuality."
-    return 1
-  }
-
-  if ! _fetch_remote_script_vps_aliases \
-    "$script_cache" \
-    "https://run.NodeQuality.com" \
-    "https://raw.githubusercontent.com/LloydAsp/NodeQuality/main/NodeQuality.sh"; then
+# Share download, execution and cleanup while keeping each tool's sources explicit.
+_run_remote_vps_aliases() {
+  local tool_name="$1" output_target="$2" use_privilege="$3"
+  local script_cache exit_code
+  local sources=() runner_args=(bash)
+  shift 3
+  case "$tool_name" in
+    NodeQuality)
+      sources=("https://run.NodeQuality.com" "https://raw.githubusercontent.com/LloydAsp/NodeQuality/main/NodeQuality.sh")
+      ;;
+    YABS)
+      sources=("https://yabs.sh" "https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh")
+      ;;
+    vps-audit)
+      sources=("https://raw.githubusercontent.com/vernu/vps-audit/main/vps-audit.sh" "https://cdn.jsdelivr.net/gh/vernu/vps-audit@main/vps-audit.sh")
+      ;;
+    *) _show_error_vps_aliases "Unknown tool: $tool_name"; return 1 ;;
+  esac
+  if [[ "$use_privilege" == yes ]]; then
+    _require_command_vps_aliases sudo || return 1
+    runner_args=(sudo bash)
+  fi
+  script_cache=$(mktemp "${TMPDIR:-/tmp}/vps-script.XXXXXX") || return 1
+  if ! _fetch_remote_script_vps_aliases "$script_cache" "${sources[@]}"; then
     rm -f "$script_cache"
     return 1
   fi
-
-  _run_command_with_output_vps_aliases "NodeQuality" "$output_target" bash "$script_cache" "$@"
+  _run_command_with_output_vps_aliases "$tool_name" "$output_target" "${runner_args[@]}" "$script_cache" "$@"
   exit_code=$?
   rm -f "$script_cache"
+  return "$exit_code"
+}
 
-  return $exit_code
+_run_nodequality_vps_aliases() {
+  local output_target="$1"
+  shift
+  _run_remote_vps_aliases NodeQuality "$output_target" no "$@"
 }
 
 _run_yabs_vps_aliases() {
   local output_target="$1"
-  local script_cache=""
-  local exit_code=0
-
   shift
-
-  script_cache="$(mktemp "${TMPDIR:-/tmp}/yabs.XXXXXX")" || {
-    _show_error_vps_aliases "Failed to allocate temporary workspace for YABS."
-    return 1
-  }
-
-  if ! _fetch_remote_script_vps_aliases \
-    "$script_cache" \
-    "https://yabs.sh" \
-    "https://raw.githubusercontent.com/masonr/yet-another-bench-script/master/yabs.sh"; then
-    rm -f "$script_cache"
-    return 1
-  fi
-
-  _run_command_with_output_vps_aliases "YABS" "$output_target" bash "$script_cache" "$@"
-  exit_code=$?
-  rm -f "$script_cache"
-
-  return $exit_code
+  _run_remote_vps_aliases YABS "$output_target" no "$@"
 }
 
 _run_audit_vps_aliases() {
-  local output_target="$1"
-  local use_privilege="$2"
-  local script_cache=""
-  local exit_code=0
-  local runner_args=()
-
+  local output_target="$1" use_privilege="$2"
   shift 2
-
-  script_cache="$(mktemp "${TMPDIR:-/tmp}/vps-audit.XXXXXX")" || {
-    _show_error_vps_aliases "Failed to allocate temporary workspace for vps-audit."
-    return 1
-  }
-
-  if ! _fetch_remote_script_vps_aliases \
-    "$script_cache" \
-    "https://raw.githubusercontent.com/vernu/vps-audit/main/vps-audit.sh" \
-    "https://cdn.jsdelivr.net/gh/vernu/vps-audit@main/vps-audit.sh"; then
-    rm -f "$script_cache"
-    return 1
-  fi
-
-  if [ "$use_privilege" = "yes" ]; then
-    if ! _require_command_vps_aliases sudo; then
-      rm -f "$script_cache"
-      return 1
-    fi
-
-    runner_args=(sudo bash "$script_cache")
-  else
-    runner_args=(bash "$script_cache")
-  fi
-
-  _run_command_with_output_vps_aliases "vps-audit" "$output_target" "${runner_args[@]}" "$@"
-  exit_code=$?
-  rm -f "$script_cache"
-
-  return $exit_code
+  _run_remote_vps_aliases vps-audit "$output_target" "$use_privilege" "$@"
 }
 
 # VPS benchmarking
 # -----------------------------
 
-alias vps-benchmark='() {
+_vps_aliases_vps_benchmark() {
   _show_usage_vps_aliases "Run the NodeQuality benchmark on a Linux VPS.\nUsage:\n  vps-benchmark [--output path] [nodequality_args]\nExamples:\n  vps-benchmark\n  vps-benchmark --output ~/bench.log -E\n  vps-benchmark -- -4 -d /root"
 
   local output_target=""
@@ -279,9 +236,11 @@ alias vps-benchmark='() {
 
   echo "Running NodeQuality benchmark..."
   _run_nodequality_vps_aliases "$output_target" "${upstream_args[@]}"
-}' # Run NodeQuality benchmark with optional log capture
+}
 
-alias vps-benchmark-save='() {
+alias vps-benchmark='_vps_aliases_vps_benchmark' # Run NodeQuality benchmark with optional log capture
+
+_vps_aliases_vps_benchmark_save() {
   _show_usage_vps_aliases "Run NodeQuality and save the console log.\nUsage:\n  vps-benchmark-save [output_path:$HOME/vps-nodequality-<timestamp>.log] [nodequality_args]\nExamples:\n  vps-benchmark-save\n  vps-benchmark-save ~/nodequality.log -E\n  vps-benchmark-save -4"
 
   local output_target=""
@@ -324,9 +283,11 @@ alias vps-benchmark-save='() {
 
   echo "Running NodeQuality benchmark and saving the console log..."
   _run_nodequality_vps_aliases "$output_target" "$@"
-}' # Run NodeQuality and save the console log
+}
 
-alias vps-yabs='() {
+alias vps-benchmark-save='_vps_aliases_vps_benchmark_save' # Run NodeQuality and save the console log
+
+_vps_aliases_vps_yabs() {
   _show_usage_vps_aliases "Run YABS for CPU, disk and network benchmarking.\nUsage:\n  vps-yabs [--output path] [yabs_args]\nExamples:\n  vps-yabs\n  vps-yabs -r\n  vps-yabs --output ~/yabs.log -- -f -i"
 
   local output_target=""
@@ -369,12 +330,14 @@ alias vps-yabs='() {
 
   echo "Running YABS benchmark..."
   _run_yabs_vps_aliases "$output_target" "${upstream_args[@]}"
-}' # Run YABS with optional log capture
+}
+
+alias vps-yabs='_vps_aliases_vps_yabs' # Run YABS with optional log capture
 
 # VPS auditing and diagnostics
 # -----------------------------
 
-alias vps-install-ossutil='() {
+_vps_aliases_vps_install_ossutil() {
   _show_usage_vps_aliases "Install Alibaba Cloud ossutil on a Linux VPS.\nUsage:\n  vps-install-ossutil"
 
   if [ "$1" = "--help" ]; then
@@ -407,9 +370,11 @@ alias vps-install-ossutil='() {
   fi
 
   return 0
-}' # Install Alibaba Cloud ossutil
+}
 
-alias vps-audit='() {
+alias vps-install-ossutil='_vps_aliases_vps_install_ossutil' # Install Alibaba Cloud ossutil
+
+_vps_aliases_vps_audit() {
   _show_usage_vps_aliases "Run the vps-audit security and health checks.\nUsage:\n  vps-audit [--output path] [--no-sudo]\nExamples:\n  vps-audit\n  vps-audit --output ~/vps-audit.log\n  vps-audit --no-sudo"
 
   local output_target=""
@@ -465,9 +430,11 @@ alias vps-audit='() {
 
   echo "Running VPS audit..."
   _run_audit_vps_aliases "$output_target" "$use_privilege" "${upstream_args[@]}"
-}' # Run vps-audit with safer download and optional log capture
+}
 
-alias vps-quick-info='() {
+alias vps-audit='_vps_aliases_vps_audit' # Run vps-audit with safer download and optional log capture
+
+_vps_aliases_vps_quick_info() {
   _show_usage_vps_aliases "Show a quick local Linux VPS overview.\nUsage:\n  vps-quick-info"
 
   local host_name=""
@@ -511,11 +478,15 @@ alias vps-quick-info='() {
   echo ""
   echo "Disk:"
   df -h /
-}' # Show a quick local Linux VPS overview
+}
+
+alias vps-quick-info='_vps_aliases_vps_quick_info' # Show a quick local Linux VPS overview
 
 # Help
 # -----------------------------
 
-alias vps-help='() {
+_vps_aliases_vps_help() {
   _show_usage_vps_aliases "VPS aliases overview.\nUsage:\n  vps-help\n\nAvailable commands:\n  vps-benchmark       Run NodeQuality for IP, route and mixed VPS quality checks\n  vps-benchmark-save  Run NodeQuality and save the console log to a local file\n  vps-yabs            Run YABS for CPU, disk and network benchmarking\n  vps-install-ossutil Install Alibaba Cloud ossutil\n  vps-audit           Run a safer vps-audit wrapper with download fallback support\n  vps-quick-info      Show a quick local Linux VPS summary\n  vps-help            Show this help message\n\nNotes:\n  NodeQuality: best for route, IP and mixed VPS quality checks\n  YABS: better fallback for common CPU, disk and network benchmarks\n  vps-audit: targeted at Linux servers, especially Debian and Ubuntu\n  Use --help for wrapper help, or pass upstream flags directly when supported."
-}' # Display help for VPS aliases
+}
+
+alias vps-help='_vps_aliases_vps_help' # Display help for VPS aliases

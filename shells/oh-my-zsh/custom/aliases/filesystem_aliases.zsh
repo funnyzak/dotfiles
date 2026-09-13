@@ -402,102 +402,50 @@ alias fs-bak='() {
   echo "Backup completed, exported to \"$backup_path\"."
 }' # Create a timestamped backup of file or directory
 
-# File search by size
-alias fs-big='() {
-  local size_value="10"
-  local target_directory="."
-
+# File search by size: both shortcuts use one option parser and one scan.
+_filesystem_aliases_find_size() {
+  local size_mode="$1"
+  shift
+  local size_value="10" size_sign="+" target_directory="."
+  local sort_options=(-k 5 -h -r)
+  if [ "$size_mode" = "small" ]; then
+    size_value="1"
+    size_sign="-"
+    sort_options=(-k 5 -h)
+  fi
   while [ $# -gt 0 ]; do
     case "$1" in
-      -s|--size)
-        if [ -z "$2" ]; then
+      -s|--size|-d|--directory)
+        if [ $# -lt 2 ] || [ -z "$2" ]; then
           echo "Error: Missing value for $1." >&2
           return 1
         fi
-        size_value="$2"
-        shift 2
-        ;;
-      -d|--directory)
-        if [ -z "$2" ]; then
-          echo "Error: Missing value for $1." >&2
-          return 1
-        fi
-        target_directory="$2"
+        case "$1" in
+          -s|--size) size_value="$2" ;;
+          *) target_directory="$2" ;;
+        esac
         shift 2
         ;;
       -h|--help)
-        echo -e "Find large files.\nUsage:\n fs-big [--size MB:10] [--directory path:.]"
+        echo "Usage: fs-$size_mode [--size MB:$size_value] [--directory path:.]"
         return 0
         ;;
-      *)
-        echo "Error: Unknown option \"$1\"." >&2
-        return 1
-        ;;
+      *) echo "Error: Unknown option: $1" >&2; return 1 ;;
     esac
   done
-
   if ! _filesystem_aliases_is_positive_integer "$size_value"; then
     echo "Error: Size must be a positive integer in MB." >&2
     return 1
   fi
+  _filesystem_aliases_require_directory "$target_directory" || return 1
+  (set -o pipefail
+    find "$target_directory" -type f -size "${size_sign}${size_value}M" -exec ls -lh {} + |
+      sort "${sort_options[@]}"
+  )
+}
 
-  if ! _filesystem_aliases_require_directory "$target_directory"; then
-    return 1
-  fi
-
-  echo "Finding files larger than ${size_value}MB in \"$target_directory\"..."
-  find "$target_directory" -type f -size +"${size_value}"M -exec ls -lh {} \; | sort -k 5 -h -r
-  echo ""
-  echo "Found $(find "$target_directory" -type f -size +"${size_value}"M | wc -l | tr -d " ") files larger than ${size_value}MB in \"$target_directory\"."
-}' # Find files larger than specified size in MB
-
-alias fs-small='() {
-  local size_value="1"
-  local target_directory="."
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      -s|--size)
-        if [ -z "$2" ]; then
-          echo "Error: Missing value for $1." >&2
-          return 1
-        fi
-        size_value="$2"
-        shift 2
-        ;;
-      -d|--directory)
-        if [ -z "$2" ]; then
-          echo "Error: Missing value for $1." >&2
-          return 1
-        fi
-        target_directory="$2"
-        shift 2
-        ;;
-      -h|--help)
-        echo -e "Find small files.\nUsage:\n fs-small [--size MB:1] [--directory path:.]"
-        return 0
-        ;;
-      *)
-        echo "Error: Unknown option \"$1\"." >&2
-        return 1
-        ;;
-    esac
-  done
-
-  if ! _filesystem_aliases_is_positive_integer "$size_value"; then
-    echo "Error: Size must be a positive integer in MB." >&2
-    return 1
-  fi
-
-  if ! _filesystem_aliases_require_directory "$target_directory"; then
-    return 1
-  fi
-
-  echo "Finding files smaller than ${size_value}MB in \"$target_directory\"..."
-  find "$target_directory" -type f -size -"${size_value}"M -exec ls -lh {} \; | sort -k 5 -h
-  echo ""
-  echo "Found $(find "$target_directory" -type f -size -"${size_value}"M | wc -l | tr -d " ") files smaller than ${size_value}MB in \"$target_directory\"."
-}' # Find files smaller than specified size in MB
+alias fs-big='_filesystem_aliases_find_size big' # Find files larger than the specified size in MB
+alias fs-small='_filesystem_aliases_find_size small' # Find files smaller than the specified size in MB
 
 # File and directory counting
 alias fs-cf='() {

@@ -20,7 +20,7 @@ _check_command_network_aliases() {
 }
 
 # System Information
-alias net-myip='() {
+_network_aliases_net_myip() {
   _show_usage_network_aliases "Get your public IP address.\nExample:\n net-myip"
 
   if ! _check_command_network_aliases curl; then
@@ -31,9 +31,11 @@ alias net-myip='() {
     _show_error_network_aliases "Failed to retrieve public IP address. Check your internet connection."
     return 1
   fi
-}'  # Get public IP address
+}
 
-alias net-ipinfo='() {
+alias net-myip='_network_aliases_net_myip'  # Get public IP address
+
+_network_aliases_net_ipinfo() {
   if ! _check_command_network_aliases curl; then
     return 1
   fi
@@ -51,9 +53,11 @@ alias net-ipinfo='() {
       return 1
     fi
   fi
-}'  # Get IP information for your IP or specified address
+}
 
-alias net-domainip='() {
+alias net-ipinfo='_network_aliases_net_ipinfo'  # Get IP information for your IP or specified address
+
+_network_aliases_net_domainip() {
   if ! _check_command_network_aliases dig; then
     return 1
   fi
@@ -68,13 +72,15 @@ alias net-domainip='() {
     _show_error_network_aliases "Failed to resolve domain '$1'. Check the domain name and your DNS configuration."
     return 1
   fi
-}'  # Get IP address for a domain name
+}
+
+alias net-domainip='_network_aliases_net_domainip'  # Get IP address for a domain name
 
 #===================================
 # Network connectivity testing
 #===================================
 
-alias net-ping='() {
+_network_aliases_net_ping() {
   if ! _check_command_network_aliases ping; then
     return 1
   fi
@@ -91,9 +97,11 @@ alias net-ping='() {
     _show_error_network_aliases "Failed to ping $1. Check the hostname and your network connection."
     return 1
   fi
-}'  # Limit ping to 5 attempts
+}
 
-alias net-port-test='() {
+alias net-ping='_network_aliases_net_ping'  # Limit ping to 5 attempts
+
+_network_aliases_net_port_test() {
   if ! _check_command_network_aliases nc; then
     return 1
   fi
@@ -108,9 +116,11 @@ alias net-port-test='() {
     _show_error_network_aliases "Connection to $1:$2 failed. Check the host, port, and your network connection."
     return 1
   fi
-}'  # Test if a port is open using netcat
+}
 
-alias net-ports='() {
+alias net-port-test='_network_aliases_net_port_test'  # Test if a port is open using netcat
+
+_network_aliases_net_ports() {
   if ! _check_command_network_aliases lsof; then
     return 1
   fi
@@ -121,9 +131,11 @@ alias net-ports='() {
     _show_error_network_aliases "Failed to list network connections. Check if you have sufficient permissions."
     return 1
   fi
-}'  # List all network connections
+}
 
-alias net-port-usage='() {
+alias net-ports='_network_aliases_net_ports'  # List all network connections
+
+_network_aliases_net_port_usage() {
   if ! _check_command_network_aliases lsof; then
     return 1
   fi
@@ -134,9 +146,11 @@ alias net-port-usage='() {
     _show_error_network_aliases "Failed to show port usage information. Check if you have sufficient permissions."
     return 1
   fi
-}'  # Show port usage information
+}
 
-alias net-listening='() {
+alias net-port-usage='_network_aliases_net_port_usage'  # Show port usage information
+
+_network_aliases_net_listening() {
   if ! _check_command_network_aliases lsof; then
     return 1
   fi
@@ -146,9 +160,11 @@ alias net-listening='() {
   if ! lsof -i -P -n | grep LISTEN; then
     echo "No listening ports found."
   fi
-}'  # List all listening ports
+}
 
-alias net-devices='() {
+alias net-listening='_network_aliases_net_listening'  # List all listening ports
+
+_network_aliases_net_devices() {
   if ! _check_command_network_aliases arp; then
     return 1
   fi
@@ -159,9 +175,11 @@ alias net-devices='() {
     _show_error_network_aliases "Failed to list devices on local network."
     return 1
   fi
-}'  # Show devices on local network
+}
 
-alias net-bandwidth='() {
+alias net-devices='_network_aliases_net_devices'  # Show devices on local network
+
+_network_aliases_net_bandwidth() {
   if ! _check_command_network_aliases iftop; then
     return 1
   fi
@@ -174,9 +192,11 @@ alias net-bandwidth='() {
   else
     iftop -i "$1"
   fi
-}'  # Monitor network bandwidth
+}
 
-alias net-watch='() {
+alias net-bandwidth='_network_aliases_net_bandwidth'  # Monitor network bandwidth
+
+_network_aliases_net_watch() {
   if ! _check_command_network_aliases watch; then
     return 1
   fi
@@ -188,10 +208,12 @@ alias net-watch='() {
   _show_usage_network_aliases "Real-time network traffic monitoring. Press Ctrl+C to quit."
 
   watch -d -n 1 "iftop -t -s 1"
-}'  # Real-time network traffic monitoring
+}
+
+alias net-watch='_network_aliases_net_watch'  # Real-time network traffic monitoring
 
 # File Downloads and HTTP Operations
-alias net-download='() {
+_network_aliases_net_download() {
   if ! _check_command_network_aliases wget; then
     return 1
   fi
@@ -207,9 +229,11 @@ alias net-download='() {
     return 1
   fi
   echo -e "\nDownload complete, saved to $2"
-}'  # Download file from URL
+}
 
-alias net-download-all='() {
+alias net-download='_network_aliases_net_download'  # Download file from URL
+
+_network_aliases_net_download_all() {
   if ! _check_command_network_aliases wget; then
     return 1
   fi
@@ -237,9 +261,11 @@ alias net-download-all='() {
     return 1
   fi
   echo "Download complete, files saved in $output_dir directory"
-}'  # Download all files from a list of URLs
+}
 
-alias net-get='() {
+alias net-download-all='_network_aliases_net_download_all'  # Download all files from a list of URLs
+
+_network_aliases_net_get() {
   if ! _check_command_network_aliases curl; then
     return 1
   fi
@@ -253,9 +279,11 @@ alias net-get='() {
     _show_error_network_aliases "GET request failed. Check the URL and your internet connection."
     return 1
   fi
-}'  # Send GET request
+}
 
-alias net-post='() {
+alias net-get='_network_aliases_net_get'  # Send GET request
+
+_network_aliases_net_post() {
   if ! _check_command_network_aliases curl; then
     return 1
   fi
@@ -269,9 +297,11 @@ alias net-post='() {
     _show_error_network_aliases "POST request failed. Check the URL, data format, and your internet connection."
     return 1
   fi
-}'  # Send POST request
+}
 
-alias net-headers='() {
+alias net-post='_network_aliases_net_post'  # Send POST request
+
+_network_aliases_net_headers() {
   if ! _check_command_network_aliases curl; then
     return 1
   fi
@@ -285,10 +315,12 @@ alias net-headers='() {
     _show_error_network_aliases "Failed to retrieve HTTP headers. Check the URL and your internet connection."
     return 1
   fi
-}'  # Get HTTP headers only
+}
+
+alias net-headers='_network_aliases_net_headers'  # Get HTTP headers only
 
 # DNS Operations
-alias net-flush-dns='() {
+_network_aliases_net_flush_dns() {
   _show_usage_network_aliases "Flush DNS cache on the system."
 
   echo "Flushing DNS cache..."
@@ -314,9 +346,11 @@ alias net-flush-dns='() {
     _show_error_network_aliases "Error: Unsupported operating system."
     return 1
   fi
-}'  # Flush DNS cache
+}
 
-alias net-dns-lookup='() {
+alias net-flush-dns='_network_aliases_net_flush_dns'  # Flush DNS cache
+
+_network_aliases_net_dns_lookup() {
   if ! _check_command_network_aliases dig; then
     return 1
   fi
@@ -334,10 +368,12 @@ alias net-dns-lookup='() {
     _show_error_network_aliases "Failed to lookup DNS records for '$domain'. Check the domain name and DNS record type."
     return 1
   fi
-}'  # Look up DNS records for a domain
+}
+
+alias net-dns-lookup='_network_aliases_net_dns_lookup'  # Look up DNS records for a domain
 
 # Network Interfaces Information
-alias net-interfaces='() {
+_network_aliases_net_interfaces() {
   _show_usage_network_aliases "Show all network interfaces."
 
   if [ "$(uname)" = "Darwin" ]; then
@@ -354,9 +390,11 @@ alias net-interfaces='() {
       fi
     fi
   fi
-}'  # Show all network interfaces
+}
 
-alias net-ips='() {
+alias net-interfaces='_network_aliases_net_interfaces'  # Show all network interfaces
+
+_network_aliases_net_ips() {
   _show_usage_network_aliases "Show all IP addresses for this device."
 
   if [ "$(uname)" = "Darwin" ]; then
@@ -373,9 +411,11 @@ alias net-ips='() {
       fi
     fi
   fi
-}'  # Show all IP addresses for this device
+}
 
-alias net-routes='() {
+alias net-ips='_network_aliases_net_ips'  # Show all IP addresses for this device
+
+_network_aliases_net_routes() {
   _show_usage_network_aliases "Show routing table."
 
   if [ "$(uname)" = "Darwin" ]; then
@@ -392,9 +432,11 @@ alias net-routes='() {
       fi
     fi
   fi
-}'  # Show routing table
+}
 
-alias net-stats='() {
+alias net-routes='_network_aliases_net_routes'  # Show routing table
+
+_network_aliases_net_stats() {
   _show_usage_network_aliases "Show network statistics."
 
   if ! _check_command_network_aliases netstat; then
@@ -405,9 +447,11 @@ alias net-stats='() {
     _show_error_network_aliases "Failed to show network statistics."
     return 1
   fi
-}'  # Show network statistics
+}
 
-alias net-scan='() {
+alias net-stats='_network_aliases_net_stats'  # Show network statistics
+
+_network_aliases_net_scan() {
   if ! _check_command_network_aliases nmap; then
     return 1
   fi
@@ -422,9 +466,11 @@ alias net-scan='() {
     _show_error_network_aliases "Network scan failed. Check the network range and your permissions."
     return 1
   fi
-}'  # Scan network for devices
+}
 
-alias net-mtr='() {
+alias net-scan='_network_aliases_net_scan'  # Scan network for devices
+
+_network_aliases_net_mtr() {
   if ! _check_command_network_aliases mtr; then
     return 1
   fi
@@ -439,9 +485,11 @@ alias net-mtr='() {
     _show_error_network_aliases "MTR failed. Check the hostname/IP and your network connection."
     return 1
   fi
-}'  # Run MTR (My Traceroute)
+}
 
-alias net-speed='() {
+alias net-mtr='_network_aliases_net_mtr'  # Run MTR (My Traceroute)
+
+_network_aliases_net_speed() {
   if ! _check_command_network_aliases speedtest-cli; then
     _show_error_network_aliases "speedtest-cli is not installed. Install with: pip install speedtest-cli"
     return 1
@@ -454,9 +502,11 @@ alias net-speed='() {
     _show_error_network_aliases "Speed test failed. Check your internet connection."
     return 1
   fi
-}'  # Test internet connection speed
+}
 
-alias net-open-ports='() {
+alias net-speed='_network_aliases_net_speed'  # Test internet connection speed
+
+_network_aliases_net_open_ports() {
   if ! _check_command_network_aliases nmap; then
     return 1
   fi
@@ -474,9 +524,11 @@ alias net-open-ports='() {
     _show_error_network_aliases "Port scan failed. Check the hostname and your network connection."
     return 1
   fi
-}'  # Scan for open ports on a host
+}
 
-alias net-wifi-networks='() {
+alias net-open-ports='_network_aliases_net_open_ports'  # Scan for open ports on a host
+
+_network_aliases_net_wifi_networks() {
   _show_usage_network_aliases "Show available WiFi networks."
 
   if [ "$(uname)" = "Darwin" ]; then
@@ -501,9 +553,11 @@ alias net-wifi-networks='() {
       fi
     fi
   fi
-}'  # Show available WiFi networks
+}
 
-alias net-wifi-status='() {
+alias net-wifi-networks='_network_aliases_net_wifi_networks'  # Show available WiFi networks
+
+_network_aliases_net_wifi_status() {
   _show_usage_network_aliases "Show current WiFi connection status."
 
   if [ "$(uname)" = "Darwin" ]; then
@@ -528,9 +582,11 @@ alias net-wifi-status='() {
       fi
     fi
   fi
-}'  # Show current WiFi connection status
+}
 
-alias net-port-monitor='() {
+alias net-wifi-status='_network_aliases_net_wifi_status'  # Show current WiFi connection status
+
+_network_aliases_net_port_monitor() {
   if ! _check_command_network_aliases nc; then
     return 1
   fi
@@ -562,10 +618,12 @@ alias net-port-monitor='() {
     fi
     sleep "$interval"
   done
-}'  # Monitor port stability with continuous connection testing
+}
+
+alias net-port-monitor='_network_aliases_net_port_monitor'  # Monitor port stability with continuous connection testing
 
 # Help function for Network aliases
-alias net-help='() {
+_network_aliases_net_help() {
   echo "Network Aliases Help"
   echo "===================="
   echo "Available commands:"
@@ -601,4 +659,6 @@ alias net-help='() {
   echo "  net-help          - Display this help message"
   echo
   echo "For detailed usage information, run any command without arguments or with -h/--help flag"
-}' # Display help for network aliases
+}
+
+alias net-help='_network_aliases_net_help' # Display help for network aliases

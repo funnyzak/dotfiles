@@ -90,71 +90,48 @@ _read_input_web_aliases() {
 
   if [ ! -t 0 ]; then
     cat
-    return 0
+    return $?
   fi
 
   return 1
+}
+
+# Parse JSON once; accept exactly one value, including false and null.
+_web_aliases_json_process() {
+  local mode="$1"
+  if command -v jq >/dev/null 2>&1; then
+    local jq_options=(-s) filter='if length == 1 then .[0] else error("Expected one JSON value") end'
+    case "$mode" in
+      min) jq_options+=(-c) ;;
+      check) jq -e -s 'length == 1' >/dev/null; return $? ;;
+    esac
+    jq "${jq_options[@]}" "$filter"
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 -c 'import json, sys
+try:
+    value = json.load(sys.stdin)
+    mode = sys.argv[1]
+    if mode != "check":
+        print(json.dumps(value, indent=2 if mode == "pretty" else None,
+                         separators=None if mode == "pretty" else (",", ":")))
+except ValueError as error:
+    print(f"Error: Invalid JSON: {error}", file=sys.stderr)
+    sys.exit(1)' "$mode"
+  else
+    _show_error_web_aliases "Error: JSON processing requires jq or python3."
+  fi
 }
 
 _is_json_web_aliases() {
-  local json_input="$1"
-
-  if command -v jq >/dev/null 2>&1; then
-    printf "%s" "$json_input" | jq . >/dev/null 2>&1
-    return $?
-  fi
-
-  if command -v python3 >/dev/null 2>&1; then
-    printf "%s" "$json_input" | python3 -m json.tool >/dev/null 2>&1
-    return $?
-  fi
-
-  return 1
+  printf '%s' "$1" | _web_aliases_json_process check 2>/dev/null
 }
 
 _validate_json_web_aliases() {
-  local json_input="$1"
-
-  if _is_json_web_aliases "$json_input"; then
-    return 0
-  fi
-
-  _show_error_web_aliases "Error: Invalid JSON payload."
-  return 1
+  _is_json_web_aliases "$1" || _show_error_web_aliases "Error: Invalid JSON payload."
 }
 
 _format_json_web_aliases() {
-  local json_input="$1"
-
-  if command -v jq >/dev/null 2>&1; then
-    printf "%s" "$json_input" | jq .
-    return $?
-  fi
-
-  if command -v python3 >/dev/null 2>&1; then
-    printf "%s" "$json_input" | python3 -m json.tool
-    return $?
-  fi
-
-  _show_error_web_aliases "Error: JSON formatting requires jq or python3."
-  return 1
-}
-
-_minify_json_web_aliases() {
-  local json_input="$1"
-
-  if command -v jq >/dev/null 2>&1; then
-    printf "%s" "$json_input" | jq -c .
-    return $?
-  fi
-
-  if command -v python3 >/dev/null 2>&1; then
-    printf "%s" "$json_input" | python3 -c "import json, sys; print(json.dumps(json.load(sys.stdin), separators=(\",\", \":\")))"
-    return $?
-  fi
-
-  _show_error_web_aliases "Error: JSON minify requires jq or python3."
-  return 1
+  printf '%s' "$1" | _web_aliases_json_process pretty
 }
 
 _print_response_web_aliases() {
@@ -169,81 +146,45 @@ _print_response_web_aliases() {
   return 0
 }
 
-_decode_base64_web_aliases() {
-  local encoded_value="$1"
-
-  if printf "%s" "$encoded_value" | base64 --decode >/dev/null 2>&1; then
-    printf "%s" "$encoded_value" | base64 --decode
-    return $?
-  fi
-
-  if printf "%s" "$encoded_value" | base64 -D >/dev/null 2>&1; then
-    printf "%s" "$encoded_value" | base64 -D
-    return $?
-  fi
-
+_web_aliases_decode_base64() {
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c "import base64, sys
-data = sys.argv[1].strip()
-padding = \"=\" * (-len(data) % 4)
-for decoder in (base64.b64decode, base64.urlsafe_b64decode):
-    try:
-        sys.stdout.write(decoder((data + padding).encode()).decode(\"utf-8\", \"replace\"))
-        raise SystemExit(0)
-    except Exception:
-        pass
-raise SystemExit(1)" "$encoded_value"
-    return $?
+    python3 -c 'import base64, binascii, sys
+try:
+    data = b"".join(sys.stdin.buffer.read().split())
+    decoded = base64.b64decode(data + b"=" * (-len(data) % 4), altchars=b"-_", validate=True)
+    sys.stdout.buffer.write(decoded)
+except (ValueError, binascii.Error) as error:
+    print(f"Error: Invalid base64: {error}", file=sys.stderr)
+    sys.exit(1)'
+  else
+    local encoded_value
+    encoded_value=$(tr -d '[:space:]' | tr -- '-_' '+/') || return
+    case $((${#encoded_value} % 4)) in
+      2) encoded_value+='==' ;;
+      3) encoded_value+='=' ;;
+    esac
+    case "$OSTYPE" in
+      darwin*) printf '%s' "$encoded_value" | base64 -D ;;
+      *) printf '%s' "$encoded_value" | base64 --decode ;;
+    esac
   fi
-
-  _show_error_web_aliases "Error: Failed to decode base64 data."
-  return 1
 }
 
-_encode_base64url_web_aliases() {
-  local raw_value="$1"
-
+_web_aliases_url_transform() {
+  local mode="$1"
   if command -v python3 >/dev/null 2>&1; then
-    python3 -c "import base64, sys; sys.stdout.write(base64.urlsafe_b64encode(sys.argv[1].encode()).decode().rstrip(\"=\"))" "$raw_value"
-    return $?
+    python3 -c 'import sys, urllib.parse
+text = sys.stdin.read()
+sys.stdout.write(urllib.parse.quote(text, safe="") if sys.argv[1] == "urlenc" else urllib.parse.unquote(text))' "$mode"
+  elif command -v perl >/dev/null 2>&1; then
+    if [ "$mode" = urlenc ]; then
+      perl -MURI::Escape -0777 -ne 'print uri_escape($_)'
+    else
+      perl -MURI::Escape -0777 -ne 'print uri_unescape($_)'
+    fi
+  else
+    _show_error_web_aliases "Error: URL conversion requires python3 or perl."
   fi
-
-  printf "%s" "$raw_value" | base64 | tr -d "\r\n=" | tr "+/" "-_"
-  return $?
-}
-
-_encode_url_web_aliases() {
-  local raw_value="$1"
-
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c "import sys, urllib.parse; sys.stdout.write(urllib.parse.quote(sys.argv[1], safe=\"\"))" "$raw_value"
-    return $?
-  fi
-
-  if command -v perl >/dev/null 2>&1; then
-    perl -MURI::Escape -e "print uri_escape(\$ARGV[0])" "$raw_value"
-    return $?
-  fi
-
-  _show_error_web_aliases "Error: URL encoding requires python3 or perl."
-  return 1
-}
-
-_decode_url_web_aliases() {
-  local raw_value="$1"
-
-  if command -v python3 >/dev/null 2>&1; then
-    python3 -c "import sys, urllib.parse; sys.stdout.write(urllib.parse.unquote(sys.argv[1]))" "$raw_value"
-    return $?
-  fi
-
-  if command -v perl >/dev/null 2>&1; then
-    perl -MURI::Escape -e "print uri_unescape(\$ARGV[0])" "$raw_value"
-    return $?
-  fi
-
-  _show_error_web_aliases "Error: URL decoding requires python3 or perl."
-  return 1
 }
 
 _decode_jwt_segment_web_aliases() {
@@ -694,47 +635,26 @@ alias web-watch='() {
 }' # Periodically request a URL and print HTTP code with latency
 
 # JSON, JWT, and encoding aliases
-alias web-json='() {
-  local usage_text="Pretty print JSON from an argument or stdin.\nUsage:\n web-json <json_string>\n echo \"{\\\"a\\\":1}\" | web-json"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ] || [ -z "$input_value" ]; then
-    _show_usage_web_aliases "$usage_text"
+_web_aliases_json() (
+  set -o pipefail
+  local mode="$1"
+  shift
+  case "${1:-}" in
+    -h|--help)
+      printf '%s\n' 'Usage: web-json|web-json-min|web-json-check [json]; accepts stdin or < file.json'
+      return 0
+      ;;
+  esac
+  if [ $# -eq 0 ] && [ -t 0 ]; then
+    _show_error_web_aliases "Usage: web-json|web-json-min|web-json-check <json> or stdin"
     return 1
   fi
+  _read_input_web_aliases "$@" | _web_aliases_json_process "$mode"
+)
 
-  if ! _validate_json_web_aliases "$input_value"; then
-    return 1
-  fi
-
-  _format_json_web_aliases "$input_value"
-}' # Pretty print JSON from an argument or stdin
-
-alias web-json-min='() {
-  local usage_text="Minify JSON from an argument or stdin.\nUsage:\n web-json-min <json_string>\n echo \"{\\\"a\\\":1}\" | web-json-min"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ] || [ -z "$input_value" ]; then
-    _show_usage_web_aliases "$usage_text"
-    return 1
-  fi
-
-  if ! _validate_json_web_aliases "$input_value"; then
-    return 1
-  fi
-
-  _minify_json_web_aliases "$input_value"
-}' # Minify JSON from an argument or stdin
+alias web-json='_web_aliases_json pretty' # Pretty print JSON from arguments or stdin
+alias web-json-min='_web_aliases_json min' # Minify JSON from arguments or stdin
+alias web-json-check='_web_aliases_json check' # Validate one JSON value without output
 
 alias web-jwt='() {
   local usage_text="Decode a JWT header and payload.\nUsage:\n web-jwt <token>\nExample:\n web-jwt eyJhbGciOi..."
@@ -788,98 +708,37 @@ alias web-jwt='() {
   fi
 }' # Decode a JWT header and payload
 
-alias web-b64='() {
-  local usage_text="Encode text to base64 from an argument or stdin.\nUsage:\n web-b64 <text>\n echo \"hello\" | web-b64"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ]; then
-    _show_usage_web_aliases "$usage_text"
+_web_aliases_codec() (
+  set -o pipefail
+  local mode="$1"
+  shift
+  case "${1:-}" in
+    -h|--help)
+      printf '%s\n' "Usage: web-$mode [text]; accepts stdin or < file"
+      return 0
+      ;;
+  esac
+  if [ $# -eq 0 ] && [ -t 0 ]; then
+    _show_error_web_aliases "Usage: web-$mode <text> or stdin"
     return 1
   fi
+  # Stream stdin unchanged, including trailing newlines and binary base64 input.
+  case "$mode" in
+    b64) _read_input_web_aliases "$@" | base64 | tr -d '\r\n' ;;
+    b64url) _read_input_web_aliases "$@" | base64 | tr -d '\r\n=' | tr '+/' '-_' ;;
+    b64d) _read_input_web_aliases "$@" | _web_aliases_decode_base64 ;;
+    urlenc|urldec) _read_input_web_aliases "$@" | _web_aliases_url_transform "$mode" ;;
+  esac
+  local result=$?
+  [ "$result" -eq 0 ] || return "$result"
+  printf '\n'
+)
 
-  printf "%s" "$input_value" | base64 | tr -d "\r\n"
-  echo
-}' # Encode text to base64 from an argument or stdin
-
-alias web-b64d='() {
-  local usage_text="Decode base64 or base64url text.\nUsage:\n web-b64d <encoded_text>\nExample:\n web-b64d aGVsbG8="
-  local input_value="$1"
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  if [ $# -eq 0 ]; then
-    _show_usage_web_aliases "$usage_text"
-    return 1
-  fi
-
-  _decode_base64_web_aliases "$input_value"
-  local decode_status=$?
-  if [ $decode_status -ne 0 ]; then
-    return $decode_status
-  fi
-  echo
-}' # Decode base64 or base64url text
-
-alias web-b64url='() {
-  local usage_text="Encode text to URL-safe base64 without padding.\nUsage:\n web-b64url <text>\n echo \"hello\" | web-b64url"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ]; then
-    _show_usage_web_aliases "$usage_text"
-    return 1
-  fi
-
-  _encode_base64url_web_aliases "$input_value"
-  echo
-}' # Encode text to URL-safe base64 without padding
-
-alias web-urlenc='() {
-  local usage_text="Percent-encode text for URLs.\nUsage:\n web-urlenc <text>\n echo \"a b\" | web-urlenc"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ]; then
-    _show_usage_web_aliases "$usage_text"
-    return 1
-  fi
-
-  _encode_url_web_aliases "$input_value"
-  echo
-}' # Percent-encode text for URLs
-
-alias web-urldec='() {
-  local usage_text="Decode percent-encoded URL text.\nUsage:\n web-urldec <encoded_text>\nExample:\n web-urldec hello%20world"
-  local input_value=""
-
-  if _maybe_show_help_web_aliases "$1" "$usage_text"; then
-    return 0
-  fi
-
-  input_value=$(_read_input_web_aliases "$@")
-  if [ $? -ne 0 ]; then
-    _show_usage_web_aliases "$usage_text"
-    return 1
-  fi
-
-  _decode_url_web_aliases "$input_value"
-  echo
-}' # Decode percent-encoded URL text
+alias web-b64='_web_aliases_codec b64' # Base64 encode arguments or stdin
+alias web-b64d='_web_aliases_codec b64d' # Decode base64 or base64url arguments or stdin
+alias web-b64url='_web_aliases_codec b64url' # URL-safe base64 encode without padding
+alias web-urlenc='_web_aliases_codec urlenc' # Percent-encode arguments or stdin
+alias web-urldec='_web_aliases_codec urldec' # Decode percent-encoded arguments or stdin
 
 alias web-qr='() {
   local usage_text="Generate a terminal QR code from text.\nUsage:\n web-qr <text>\n echo \"https://example.com\" | web-qr"
@@ -1134,9 +993,10 @@ alias web-help='() {
   echo "JSON, JWT, and encoding:"
   echo "  web-json [json]             Pretty print JSON"
   echo "  web-json-min [json]         Minify JSON"
+  echo "  web-json-check [json]       Validate one JSON value (also accepts stdin)"
   echo "  web-jwt <token>             Decode JWT header and payload"
   echo "  web-b64 [text]              Base64 encode"
-  echo "  web-b64d <text>             Base64 or base64url decode"
+  echo "  web-b64d [text]             Base64 or base64url decode (also accepts stdin)"
   echo "  web-b64url [text]           URL-safe base64 encode"
   echo "  web-urlenc [text]           URL encode"
   echo "  web-urldec [text]           URL decode"

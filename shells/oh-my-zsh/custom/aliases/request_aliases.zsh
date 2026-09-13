@@ -6,8 +6,6 @@ _show_error_request_aliases() {
   return 1
 }
 
-# Helper function removed as requested
-
 _check_command_request_aliases() {
   if ! command -v "$1" &> /dev/null; then
     _show_error_request_aliases "Error: Required command \"$1\" not found. Please install it first."
@@ -38,199 +36,56 @@ _format_json_request_aliases() {
 # Basic HTTP Request Methods
 #===================================
 
-alias req-get='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
+_request_aliases_req_send() {
+  if [ $# -lt 2 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+    echo "Usage: req-send <GET|POST|PUT|DELETE|PATCH|HEAD> <url> [json_data] [curl_options...]"
+    [ "$1" = "--help" ] || [ "$1" = "-h" ]; return $?
   fi
-
-  if [ $# -eq 0 ]; then
-    echo -e "Send HTTP GET request with formatted output.\nUsage:\n req-get <url:required> [curl_options:optional]\nExamples:\n req-get https://api.example.com/users\n req-get https://api.example.com/users -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  shift
-
-  echo "Sending GET request to $url..."
-  local response=$(curl -sS "$url" "$@")
-  local status=$?
-
-  if [ $status -ne 0 ]; then
-    _show_error_request_aliases "GET request failed. Check the URL and your internet connection."
-    return 1
-  fi
-
-  # Try to format as JSON if possible
-  if echo "$response" | jq . >/dev/null 2>&1; then
-    echo "$response" | jq .
-  else
-    echo "$response"
-  fi
-}' # Send HTTP GET request with formatted output
-
-alias req-post='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
-  fi
-
-  if [ $# -lt 2 ]; then
-    echo -e "Send HTTP POST request with JSON data.\nUsage:\n req-post <url:required> <json_data:required> [curl_options:optional]\nExamples:\n req-post https://api.example.com/users '{\"name\":\"John\",\"email\":\"john@example.com\"}'\n req-post https://api.example.com/users '{\"name\":\"John\"}' -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  local data="$2"
+  local method="$1" url="$2" response
+  local curl_args=(-sS)
   shift 2
-
-  # Validate JSON data
-  if ! _check_json_validity_request_aliases "$data"; then
+  case "$method" in
+    POST|PUT|PATCH)
+      if [ $# -eq 0 ]; then
+        _show_error_request_aliases "Error: $method requires JSON data."
+        return 1
+      fi
+      _check_command_request_aliases jq || return 1
+      _check_json_validity_request_aliases "$1" || return 1
+      curl_args+=(-X "$method" -H "Content-Type: application/json" -d "$1")
+      shift
+      ;;
+    GET) ;;
+    DELETE) curl_args+=(-X DELETE) ;;
+    HEAD) curl_args+=(-I) ;;
+    *) _show_error_request_aliases "Error: Unsupported HTTP method: $method"; return 1 ;;
+  esac
+  _check_command_request_aliases curl || return 1
+  if ! response=$(curl "${curl_args[@]}" "$url" "$@"); then
+    _show_error_request_aliases "$method request failed for $url."
     return 1
   fi
-
-  echo "Sending POST request to $url..."
-  local response=$(curl -sS -X POST -H "Content-Type: application/json" -d "$data" "$url" "$@")
-  local status=$?
-
-  if [ $status -ne 0 ]; then
-    _show_error_request_aliases "POST request failed. Check the URL, data format, and your internet connection."
-    return 1
-  fi
-
-  # Try to format as JSON if possible
-  if echo "$response" | jq . >/dev/null 2>&1; then
-    echo "$response" | jq .
+  if [ "$method" != HEAD ] && command -v jq >/dev/null 2>&1 &&
+      printf "%s\n" "$response" | jq . >/dev/null 2>&1; then
+    printf "%s\n" "$response" | jq .
   else
-    echo "$response"
+    printf "%s\n" "$response"
   fi
-}' # Send HTTP POST request with JSON data
+}
 
-alias req-put='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
-  fi
-
-  if [ $# -lt 2 ]; then
-    echo -e "Send HTTP PUT request with JSON data.\nUsage:\n req-put <url:required> <json_data:required> [curl_options:optional]\nExamples:\n req-put https://api.example.com/users/1 \"{your json data}\" -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  local data="$2"
-  shift 2
-
-  # Validate JSON data
-  if ! _check_json_validity_request_aliases "$data"; then
-    return 1
-  fi
-
-  echo "Sending PUT request to $url..."
-  local response=$(curl -sS -X PUT -H "Content-Type: application/json" -d "$data" "$url" "$@")
-  local status=$?
-
-  if [ $status -ne 0 ]; then
-    _show_error_request_aliases "PUT request failed. Check the URL, data format, and your internet connection."
-    return 1
-  fi
-
-  # Try to format as JSON if possible
-  if echo "$response" | jq . >/dev/null 2>&1; then
-    echo "$response" | jq .
-  else
-    echo "$response"
-  fi
-}' # Send HTTP PUT request with JSON data
-
-alias req-delete='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    echo -e "Send HTTP DELETE request.\nUsage:\n req-delete <url:required> [curl_options:optional]\nExamples:\n req-delete https://api.example.com/users/1\n req-delete https://api.example.com/users/1 -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  shift
-
-  echo "Sending DELETE request to $url..."
-  local response=$(curl -sS -X DELETE "$url" "$@")
-  local status=$?
-
-  if [ $status -ne 0 ]; then
-    _show_error_request_aliases "DELETE request failed. Check the URL and your internet connection."
-    return 1
-  fi
-
-  # Try to format as JSON if possible
-  if echo "$response" | jq . >/dev/null 2>&1; then
-    echo "$response" | jq .
-  else
-    echo "$response"
-  fi
-}' # Send HTTP DELETE request
-
-alias req-patch='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
-  fi
-
-  if [ $# -lt 2 ]; then
-    echo -e "Send HTTP PATCH request with JSON data.\nUsage:\n req-patch <url:required> <json_data:required> [curl_options:optional]\nExamples:\n req-patch https://api.example.com/users/1 \"{your json data}\"\n req-patch https://api.example.com/users/1 \"{your json data}\" -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  local data="$2"
-  shift 2
-
-  # Validate JSON data
-  if ! _check_json_validity_request_aliases "$data"; then
-    return 1
-  fi
-
-  echo "Sending PATCH request to $url..."
-  local response=$(curl -sS -X PATCH -H "Content-Type: application/json" -d "$data" "$url" "$@")
-  local status=$?
-
-  if [ $status -ne 0 ]; then
-    _show_error_request_aliases "PATCH request failed. Check the URL, data format, and your internet connection."
-    return 1
-  fi
-
-  # Try to format as JSON if possible
-  if echo "$response" | jq . >/dev/null 2>&1; then
-    echo "$response" | jq .
-  else
-    echo "$response"
-  fi
-}' # Send HTTP PATCH request with JSON data
-
-alias req-head='() {
-  if ! _check_command_request_aliases curl; then
-    return 1
-  fi
-
-  if [ $# -eq 0 ]; then
-    echo -e "Get HTTP headers only.\nUsage:\n req-head <url:required> [curl_options:optional]\nExamples:\n req-head https://api.example.com/users\n req-head https://api.example.com/users -H \"Authorization: Bearer token\""
-    return 1
-  fi
-
-  local url="$1"
-  shift
-
-  echo "Getting headers from $url..."
-  if ! curl -sS -I "$url" "$@"; then
-    _show_error_request_aliases "Failed to retrieve HTTP headers. Check the URL and your internet connection."
-    return 1
-  fi
-}' # Get HTTP headers only
+alias req-send='_request_aliases_req_send' # Send an HTTP request with optional JSON data
+alias req-get='_request_aliases_req_send GET' # Send HTTP GET request
+alias req-post='_request_aliases_req_send POST' # Send HTTP POST request
+alias req-put='_request_aliases_req_send PUT' # Send HTTP PUT request
+alias req-delete='_request_aliases_req_send DELETE' # Send HTTP DELETE request
+alias req-patch='_request_aliases_req_send PATCH' # Send HTTP PATCH request
+alias req-head='_request_aliases_req_send HEAD' # Send HTTP HEAD request
 
 #===================================
 # File Upload and Download
 #===================================
 
-alias req-upload-file='() {
+_request_aliases_req_upload_file() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -251,10 +106,11 @@ alias req-upload-file='() {
   fi
 
   echo "Uploading file '$file_path' to $url..."
-  local response=$(curl -sS -X POST -F "$field_name=@$file_path" "$url" "$@")
-  local status=$?
+  local response
+  response=$(curl -sS -X POST -F "$field_name=@$file_path" "$url" "$@")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "File upload failed. Check the URL, file path, and your internet connection."
     return 1
   fi
@@ -265,9 +121,11 @@ alias req-upload-file='() {
   else
     echo "$response"
   fi
-}' # Upload a file using HTTP POST request
+}
 
-alias req-download-file='() {
+alias req-upload-file='_request_aliases_req_upload_file' # Upload a file using HTTP POST request
+
+_request_aliases_req_download_file() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -297,13 +155,15 @@ alias req-download-file='() {
   fi
 
   echo "Download complete, saved to $output_path"
-}' # Download a file from URL
+}
+
+alias req-download-file='_request_aliases_req_download_file' # Download a file from URL
 
 #===================================
 # API Testing and Utilities
 #===================================
 
-alias req-json='() {
+_request_aliases_req_json() {
   if ! _check_command_request_aliases curl || ! _check_command_request_aliases jq; then
     return 1
   fi
@@ -347,10 +207,11 @@ alias req-json='() {
   done
 
   echo "Sending $method request to $url..."
-  local response=$(curl -sS -X "$method" "${curl_args[@]}" "$url")
-  local status=$?
+  local response
+  response=$(curl -sS -X "$method" "${curl_args[@]}" "$url")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "$method request failed. Check the URL, data format, and your internet connection."
     return 1
   fi
@@ -359,9 +220,11 @@ alias req-json='() {
   if ! _format_json_request_aliases "$response"; then
     echo "$response"
   fi
-}' # Send HTTP request and format JSON response
+}
 
-alias req-form='() {
+alias req-json='_request_aliases_req_json' # Send HTTP request and format JSON response
+
+_request_aliases_req_form() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -388,10 +251,11 @@ alias req-form='() {
   done
 
   echo "Sending POST form request to $url..."
-  local response=$(curl -sS -X POST "${form_data[@]/#/-d }" "${curl_args[@]}" "$url")
-  local status=$?
+  local response
+  response=$(curl -sS -X POST "${form_data[@]/#/-d }" "${curl_args[@]}" "$url")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "Form submission failed. Check the URL, form data, and your internet connection."
     return 1
   fi
@@ -402,10 +266,12 @@ alias req-form='() {
   else
     echo "$response"
   fi
-}' # Send HTTP POST request with form data
+}
+
+alias req-form='_request_aliases_req_form' # Send HTTP POST request with form data
 
 
-alias req-auth='() {
+_request_aliases_req_auth() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -422,10 +288,11 @@ alias req-auth='() {
   shift 4
 
   echo "Sending $method request to $url with Basic Authentication..."
-  local response=$(curl -sS -X "$method" -u "$username:$password" "$url" "$@")
-  local status=$?
+  local response
+  response=$(curl -sS -X "$method" -u "$username:$password" "$url" "$@")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "$method request with authentication failed. Check the URL, credentials, and your internet connection."
     return 1
   fi
@@ -436,9 +303,11 @@ alias req-auth='() {
   else
     echo "$response"
   fi
-}' # Send HTTP request with Basic Authentication
+}
 
-alias req-token='() {
+alias req-auth='_request_aliases_req_auth' # Send HTTP request with Basic Authentication
+
+_request_aliases_req_token() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -454,10 +323,11 @@ alias req-token='() {
   shift 3
 
   echo "Sending $method request to $url with Bearer Token..."
-  local response=$(curl -sS -X "$method" -H "Authorization: Bearer $token" "$url" "$@")
-  local status=$?
+  local response
+  response=$(curl -sS -X "$method" -H "Authorization: Bearer $token" "$url" "$@")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "$method request with token authentication failed. Check the URL, token, and your internet connection."
     return 1
   fi
@@ -468,9 +338,11 @@ alias req-token='() {
   else
     echo "$response"
   fi
-}' # Send HTTP request with Bearer Token Authentication
+}
 
-alias req-status='() {
+alias req-token='_request_aliases_req_token' # Send HTTP request with Bearer Token Authentication
+
+_request_aliases_req_status() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -484,10 +356,11 @@ alias req-status='() {
   shift
 
   echo "Checking HTTP status for $url..."
-  local status_code=$(curl -sS -o /dev/null -w "%{http_code}" "$url" "$@")
-  local status=$?
+  local status_code
+  status_code=$(curl -sS -o /dev/null -w "%{http_code}" "$url" "$@")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "Failed to check HTTP status. Check the URL and your internet connection."
     return 1
   fi
@@ -504,9 +377,11 @@ alias req-status='() {
   elif [ "$status_code" -ge 500 ]; then
     echo "Server Error (5xx)"
   fi
-}' # Check HTTP status code of a URL
+}
 
-alias req-time='() {
+alias req-status='_request_aliases_req_status' # Check HTTP status code of a URL
+
+_request_aliases_req_time() {
   if ! _check_command_request_aliases curl; then
     return 1
   fi
@@ -520,24 +395,28 @@ alias req-time='() {
   shift
 
   echo "Measuring response time for $url..."
-  local result=$(curl -sS -o /dev/null -w "\nDNS Lookup: %{time_namelookup}s\nConnect: %{time_connect}s\nTLS Setup: %{time_appconnect}s\nPre-transfer: %{time_pretransfer}s\nRedirect: %{time_redirect}s\nStart Transfer: %{time_starttransfer}s\n\nTotal: %{time_total}s" "$url" "$@")
-  local status=$?
+  local result
+  result=$(curl -sS -o /dev/null -w "\nDNS Lookup: %{time_namelookup}s\nConnect: %{time_connect}s\nTLS Setup: %{time_appconnect}s\nPre-transfer: %{time_pretransfer}s\nRedirect: %{time_redirect}s\nStart Transfer: %{time_starttransfer}s\n\nTotal: %{time_total}s" "$url" "$@")
+  local request_status=$?
 
-  if [ $status -ne 0 ]; then
+  if [ $request_status -ne 0 ]; then
     _show_error_request_aliases "Failed to measure response time. Check the URL and your internet connection."
     return 1
   fi
 
   echo "$result"
-}' # Measure response time of a URL
+}
+
+alias req-time='_request_aliases_req_time' # Measure response time of a URL
 
 #===================================
 # Help and Documentation
 #===================================
 
-alias req-help='() {
+_request_aliases_req_help() {
   local help_text="HTTP Request Aliases Help
 Basic HTTP Methods:
+  req-send <method> <url> [json_data] [curl_options] - Unified HTTP request
   req-get    <url> [curl_options]                    - Send HTTP GET request
   req-post   <url> <json_data> [curl_options]        - Send HTTP POST request with JSON data
   req-put    <url> <json_data> [curl_options]        - Send HTTP PUT request with JSON data
@@ -558,4 +437,6 @@ API Testing and Utilities:
   req-time   <url> [curl_options]                                      - Measure response time"
 
   echo -e "$help_text"
-}' # Show help for request aliases
+}
+
+alias req-help='_request_aliases_req_help' # Show help for request aliases

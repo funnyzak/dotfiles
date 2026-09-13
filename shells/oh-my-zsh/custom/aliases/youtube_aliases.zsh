@@ -65,42 +65,17 @@ _yt_check_ffmpeg() {
 
 # Helper function to convert format string to yt-dlp format argument
 _youtube_format_arg() {
-  # Usage: _youtube_format_arg <format>
   local input_format="$1"
-  local format_arg=""
   case "$input_format" in
     best)
-      format_arg="bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
+      echo "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
       ;;
-    144p)
-      format_arg="bestvideo[height<=144][ext=mp4]+bestaudio[ext=m4a]/best[height<=144][ext=mp4]/best"
+    144p|240p|360p|480p|720p|1080p|1440p|2160p)
+      local height="${input_format%p}"
+      echo "bestvideo[height<=$height][ext=mp4]+bestaudio[ext=m4a]/best[height<=$height][ext=mp4]/best"
       ;;
-    240p)
-      format_arg="bestvideo[height<=240][ext=mp4]+bestaudio[ext=m4a]/best[height<=240][ext=mp4]/best"
-      ;;
-    360p)
-      format_arg="bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/best[height<=360][ext=mp4]/best"
-      ;;
-    480p)
-      format_arg="bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480][ext=mp4]/best"
-      ;;
-    720p)
-      format_arg="bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best"
-      ;;
-    1080p)
-      format_arg="bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best"
-      ;;
-    1440p)
-      format_arg="bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/best[height<=1440][ext=mp4]/best"
-      ;;
-    2160p)
-      format_arg="bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/best[height<=2160][ext=mp4]/best"
-      ;;
-    *)
-      format_arg="$input_format"
-      ;;
+    *) printf "%s\n" "$input_format" ;;
   esac
-  echo "$format_arg"
 }
 
 #------------------------------------------------------------------------------

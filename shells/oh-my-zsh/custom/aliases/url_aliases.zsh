@@ -38,7 +38,7 @@ _url_check_connectivity() {
 #===================================
 
 # Generate short URL using YOURLS
-alias url-s-yourls='() {
+_url_aliases_url_s_yourls() {
   echo "Generate short URL using YOURLS.
 Usage:
  url-s-yourls <url>"
@@ -66,7 +66,9 @@ Usage:
   fi
 
   curl -X POST "$YOURLS_BASE_URL/yourls-api.php" --data "format=json&signature=$YOURLS_TOKEN&action=shorturl&url=$1" | jq .
-}' # Generate short URL using YOURLS
+}
+
+alias url-s-yourls='_url_aliases_url_s_yourls' # Generate short URL using YOURLS
 
 # Helper function: Create short URL via Sink API (POST /api/link/create)
 # Ref: https://github.com/miantiao-me/Sink/blob/master/docs/api.md
@@ -124,7 +126,7 @@ shorten_url_by_sink() {
 }
 
 # Generate short URL using sink
-alias url-s-sink='() {
+_url_aliases_url_s_sink() {
   echo "Generate short URL using sink.
 Usage:
  url-s-sink <url> [custom_code]"
@@ -144,10 +146,12 @@ Usage:
 
   echo "Generating short URL for $1..."
   shorten_url_by_sink "$SINK_BASE_URL" "$SINK_TOKEN" "$@"
-}' # Generate short URL using sink
+}
+
+alias url-s-sink='_url_aliases_url_s_sink' # Generate short URL using sink
 
 # Generate short URL using TinyURL
-alias url-s-tinyurl='() {
+_url_aliases_url_s_tinyurl() {
   echo "Generate short URL using TinyURL.
 Usage:
  url-s-tinyurl <url>"
@@ -175,10 +179,12 @@ Usage:
     return 1
   fi
   echo "$result"
-}' # Generate short URL using TinyURL
+}
+
+alias url-s-tinyurl='_url_aliases_url_s_tinyurl' # Generate short URL using TinyURL
 
 # Generate short URL using Bitly
-alias url-s-bitly='() {
+_url_aliases_url_s_bitly() {
   echo "Generate short URL using Bitly.
 Usage:
  url-s-bitly <url>"
@@ -209,72 +215,36 @@ Usage:
     -H "Authorization: Bearer $BITLY_TOKEN" \
     -H "Content-Type: application/json" \
     -d "{\"long_url\": \"$1\"}" | jq .
-}' # Generate short URL using Bitly
+}
 
-# Generate short URL using is.gd
-alias url-s-isgd='() {
-  echo "Generate short URL using is.gd.
-Usage:
- url-s-isgd <url>"
+alias url-s-bitly='_url_aliases_url_s_bitly' # Generate short URL using Bitly
 
-  if [ $# -eq 0 ]; then
+_url_aliases_shorten_gd() {
+  local service="$1" short_url
+  shift
+  if [ $# -eq 0 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+    echo "Usage: url-s-${service//./} <url>"
+    [ $# -gt 0 ]; return $?
+  fi
+  _url_check_command curl || return 1
+  _url_validate_url "$1" || return 1
+  if ! short_url=$(curl -fsS --get "https://$service/create.php" \
+      --data-urlencode "format=simple" --data-urlencode "url=$1"); then
+    echo "Error: Failed to generate short URL using $service" >&2
     return 1
   fi
-
-  if ! _url_check_command "curl"; then
+  if [ -z "$short_url" ] || [[ "$short_url" == *"Error"* ]]; then
+    echo "Error: Failed to generate short URL: $short_url" >&2
     return 1
   fi
+  printf "%s\n" "$short_url"
+}
 
-  if ! _url_validate_url "$1"; then
-    return 1
-  fi
-
-  echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://is.gd"; then
-    return 1
-  fi
-
-  local result=$(curl -s "https://is.gd/create.php?format=simple&url=$1")
-  if [ -z "$result" ] || [[ "$result" == *"Error"* ]]; then
-    echo "Error: Failed to generate short URL" >&2
-    return 1
-  fi
-  echo "$result"
-}' # Generate short URL using is.gd
-
-# Generate short URL using v.gd
-alias url-s-vgd='() {
-  echo "Generate short URL using v.gd.
-Usage:
- url-s-vgd <url>"
-
-  if [ $# -eq 0 ]; then
-    return 1
-  fi
-
-  if ! _url_check_command "curl"; then
-    return 1
-  fi
-
-  if ! _url_validate_url "$1"; then
-    return 1
-  fi
-
-  echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://v.gd"; then
-    return 1
-  fi
-
-  local result=$(curl -s "https://v.gd/create.php?format=simple&url=$1")
-  if [ -z "$result" ] || [[ "$result" == *"Error"* ]]; then
-    echo "Error: Failed to generate short URL" >&2
-    return 1
-  fi
-  echo "$result"
-}' # Generate short URL using v.gd
+alias url-s-isgd='_url_aliases_shorten_gd is.gd' # Generate short URL using is.gd
+alias url-s-vgd='_url_aliases_shorten_gd v.gd' # Generate short URL using v.gd
 
 # Generate short URL using shrtco.de
-alias url-s-shrtcode='() {
+_url_aliases_url_s_shrtcode() {
   echo "Generate short URL using shrtco.de.
 Usage:
  url-s-shrtcode <url>"
@@ -297,10 +267,12 @@ Usage:
   fi
 
   curl -s "https://api.shrtco.de/v2/shorten?url=$1" | jq .
-}' # Generate short URL using shrtco.de
+}
+
+alias url-s-shrtcode='_url_aliases_url_s_shrtcode' # Generate short URL using shrtco.de
 
 # Generate short URL using T2M
-alias url-s-t2m='() {
+_url_aliases_url_s_t2m() {
   echo "Generate short URL using T2M.
 Usage:
  url-s-t2m <url>"
@@ -331,10 +303,12 @@ Usage:
     -H "Authorization: Bearer $T2M_API_KEY" \
     -H "Content-Type: application/json" \
     -d "{\"long_url\": \"$1\"}" | jq .
-}' # Generate short URL using T2M
+}
+
+alias url-s-t2m='_url_aliases_url_s_t2m' # Generate short URL using T2M
 
 # Generate short URL using Rebrandly
-alias url-s-rebrandly='() {
+_url_aliases_url_s_rebrandly() {
   echo "Generate short URL using Rebrandly.
 Usage:
  url-s-rebrandly <url>"
@@ -365,14 +339,16 @@ Usage:
     -H "Content-Type: application/json" \
     -H "apikey: $REBRANDLY_API_KEY" \
     -d "{\"destination\": \"$1\"}" | jq .
-}' # Generate short URL using Rebrandly
+}
+
+alias url-s-rebrandly='_url_aliases_url_s_rebrandly' # Generate short URL using Rebrandly
 
 #===================================
 # URL encoding/decoding
 #===================================
 
 # URL encode a string
-alias url-encode='() {
+_url_aliases_url_encode() {
   echo "URL encode a string.
 Usage:
  url-encode <text>"
@@ -387,10 +363,12 @@ Usage:
   fi
 
   python3 -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$1"
-}' # URL encode a string
+}
+
+alias url-encode='_url_aliases_url_encode' # URL encode a string
 
 # URL decode a string
-alias url-decode='() {
+_url_aliases_url_decode() {
   echo "URL decode a string.
 Usage:
  url-decode <encoded_text>"
@@ -405,14 +383,16 @@ Usage:
   fi
 
   python3 -c "import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1]))" "$1"
-}' # URL decode a string
+}
+
+alias url-decode='_url_aliases_url_decode' # URL decode a string
 
 #===================================
 # URL analysis and tools
 #===================================
 
 # Extract domain from URL
-alias url-extract-domain='() {
+_url_aliases_url_extract_domain() {
   echo "Extract domain from URL.
 Usage:
  url-extract-domain <url>"
@@ -426,10 +406,12 @@ Usage:
   fi
 
   python3 -c "import sys, urllib.parse; print(urllib.parse.urlparse(sys.argv[1]).netloc)" "$1"
-}' # Extract domain from URL
+}
+
+alias url-extract-domain='_url_aliases_url_extract_domain' # Extract domain from URL
 
 # Get URL status code
-alias url-status='() {
+_url_aliases_url_status() {
   echo "Check HTTP status code of a URL.
 Usage:
  url-status <url>"
@@ -446,12 +428,15 @@ Usage:
     return 1
   fi
 
-  local status=$(curl -s -o /dev/null -w "%{http_code}" "$1")
-  echo "HTTP Status code for $1: $status"
-}' # Check HTTP status code of a URL
+  local http_code
+  http_code=$(curl -sS -o /dev/null -w "%{http_code}" "$1") || return $?
+  echo "HTTP Status code for $1: $http_code"
+}
+
+alias url-status='_url_aliases_url_status' # Check HTTP status code of a URL
 
 # Check if URL is accessible
-alias url-check='() {
+_url_aliases_url_check() {
   echo "Check if a URL is accessible.
 Usage:
  url-check <url>"
@@ -475,10 +460,12 @@ Usage:
     echo "❌ URL is not accessible: $1"
     return 1
   fi
-}' # Check if URL is accessible
+}
+
+alias url-check='_url_aliases_url_check' # Check if URL is accessible
 
 # Get URL headers
-alias url-headers='() {
+_url_aliases_url_headers() {
   echo "Get HTTP headers of a URL.
 Usage:
  url-headers <url>"
@@ -496,10 +483,12 @@ Usage:
   fi
 
   curl -s -I "$1"
-}' # Get HTTP headers of a URL
+}
+
+alias url-headers='_url_aliases_url_headers' # Get HTTP headers of a URL
 
 # Open URL in default browser
-alias url-open='() {
+_url_aliases_url_open() {
   echo "Open URL in default browser.
 Usage:
  url-open <url>"
@@ -525,10 +514,12 @@ Usage:
     echo "Error: Unsupported operating system" >&2
     return 1
   fi
-}' # Open URL in default browser
+}
+
+alias url-open='_url_aliases_url_open' # Open URL in default browser
 
 # Get QR code for URL
-alias url-to-qr='() {
+_url_aliases_url_to_qr() {
   echo "Generate QR code for URL.
 Usage:
  url-to-qr <url> [size:300]"
@@ -565,14 +556,16 @@ Usage:
     echo "QR code generated but cannot open automatically on this system"
     echo "Visit: $qr_url"
   fi
-}' # Generate QR code for URL
+}
+
+alias url-to-qr='_url_aliases_url_to_qr' # Generate QR code for URL
 
 #===================================
 # URL help function
 #===================================
 
 # Show help for URL aliases
-alias url-help='() {
+_url_aliases_url_help() {
   echo "URL Aliases Help"
   echo "================="
   echo ""
@@ -598,4 +591,6 @@ alias url-help='() {
   echo "  url-headers <url>             - Get HTTP headers of a URL"
   echo "  url-open <url>                - Open URL in default browser"
   echo "  url-to-qr <url> [size:300]    - Generate QR code for URL"
-}' # Show help for URL aliases
+}
+
+alias url-help='_url_aliases_url_help' # Show help for URL aliases

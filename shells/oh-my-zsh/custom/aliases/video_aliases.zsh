@@ -731,86 +731,65 @@ alias vdo-extract-dir-mp3='() {
 # Video Compression
 #------------------------------------------------------------------------------
 
-alias vdo-compress='() {
+_video_aliases_compress() {
+  local mode="$1"
+  shift
   if [ $# -eq 0 ]; then
-    echo "Compress video."
-    echo "Usage:"
-    echo "  vdo-compress <video_file_path> [quality:30]"
-    echo "Note: Lower quality value means higher quality (18-28 is good range)"
+    echo 'Error: A video file or directory is required; use --help for usage.' >&2
     return 1
   fi
+  if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    printf '%s\n' 'Usage: vdo-compress <video_file> [quality:30]' \
+      '       vdo-compress-dir <directory> [extension:mp4] [quality:30]'
+    return 0
+  fi
 
-  input_file="$1"
-  quality="${2:-30}"
-
-  _vdo_validate_file "$input_file" || return 1
-  _vdo_check_ffmpeg || return 1
-
-  # Validate quality parameter
+  local input_path="$1" quality="${2:-30}" source_ext="${2:-mp4}"
+  [ "$mode" != dir ] || quality="${3:-30}"
   if ! [[ "$quality" =~ ^[0-9]+$ ]] || [ "$quality" -lt 0 ] || [ "$quality" -gt 51 ]; then
-    echo "Error: Quality must be a number between 0 and 51" >&2
+    echo 'Error: Quality must be a number between 0 and 51' >&2
     return 1
   fi
+  _vdo_check_ffmpeg || return
 
-  output_file="${input_file%.*}_compressed.mp4"
-  echo "Compressing $input_file with quality factor $quality..."
-
-  if ffmpeg -i "$input_file" -c:v libx264 -tag:v avc1 -movflags faststart -crf "$quality" -preset superfast "$output_file"; then
-    echo "Compression complete, exported to $output_file"
+  local file base_name output_file output_dir=""
+  local files=()
+  if [ "$mode" = dir ]; then
+    _vdo_validate_dir "$input_path" || return
+    while IFS= read -r -d "" file; do
+      files+=("$file")
+    done < <(find "$input_path" -maxdepth 1 -type f -iname "*.$source_ext" -print0)
+    if [ "${#files[@]}" -eq 0 ]; then
+      echo "Error: No $source_ext files found in $input_path" >&2
+      return 1
+    fi
+    output_dir="$input_path/compressed"
+    mkdir -p -- "$output_dir" || return
   else
-    echo "Error: Video compression failed" >&2
-    return 1
-  fi
-}' # Compress video with specified quality
-
-alias vdo-compress-dir='() {
-  if [ $# -eq 0 ]; then
-    echo "Compress videos in directory."
-    echo "Usage:"
-    echo "  vdo-compress-dir <video_directory> <source_extension:mp4> [quality:30]"
-    echo "Note: Lower quality value means higher quality (18-28 is good range)"
-    return 1
+    _vdo_validate_file "$input_path" || return
+    files=("$input_path")
   fi
 
-  vdo_folder="${1:-.}"
-  vdo_ext="${2:-mp4}"
-  quality="${3:-30}"
-
-  _vdo_validate_dir "$vdo_folder" || return 1
-  _vdo_check_ffmpeg || return 1
-
-  # Validate quality parameter
-  if ! [[ "$quality" =~ ^[0-9]+$ ]] || [ "$quality" -lt 0 ] || [ "$quality" -gt 51 ]; then
-    echo "Error: Quality must be a number between 0 and 51" >&2
-    return 1
-  fi
-
-  # Check if source files exist
-  file_count=$(find "$vdo_folder" -maxdepth 1 -type f -iname "*.${vdo_ext}" | wc -l)
-  if [ "$file_count" -eq 0 ]; then
-    echo "Error: No ${vdo_ext} files found in $vdo_folder" >&2
-    return 1
-  fi
-
-  mkdir -p "${vdo_folder}/compressed"
-  errors=0
-
-  find "$vdo_folder" -maxdepth 1 -type f -iname "*.${vdo_ext}" | while read -r file; do
-    output_file="$vdo_folder/compressed/$(basename "$file" .${vdo_ext})_compressed.mp4"
-    echo "Compressing $file to $output_file with quality factor $quality..."
-    if ! ffmpeg -i "$file" -c:v libx264 -tag:v avc1 -movflags faststart -crf "$quality" -preset superfast "$output_file"; then
-      echo "Error: Failed to compress $file" >&2
-      ((errors++))
+  local result_code=0 command_code
+  for file in "${files[@]}"; do
+    base_name="${file##*/}"
+    if [ "$mode" = dir ]; then
+      output_file="$output_dir/${base_name%.*}_compressed.mp4"
+    else
+      output_file="${file%.*}_compressed.mp4"
+    fi
+    if ffmpeg -i "$file" -c:v libx264 -tag:v avc1 -movflags faststart -crf "$quality" -preset superfast "$output_file"; then
+      printf 'Compression complete: %s\n' "$output_file"
+    else
+      command_code=$?
+      [ "$result_code" -ne 0 ] || result_code=$command_code
     fi
   done
+  return "$result_code"
+}
 
-  if [ "$errors" -eq 0 ]; then
-    echo "Directory video compression complete, exported to $vdo_folder/compressed"
-  else
-    echo "Warning: Compression completed with $errors errors" >&2
-    return 1
-  fi
-}' # Compress videos in directory
+alias vdo-compress='_video_aliases_compress file' # Compress video with quality from 0 to 51
+alias vdo-compress-dir='_video_aliases_compress dir' # Compress directory videos with the same settings
 
 #------------------------------------------------------------------------------
 # Video Resolution Conversion

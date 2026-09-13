@@ -597,7 +597,7 @@ _convert_cert_ssl_aliases() {
 # acme.sh aliases
 # ---------------
 
-alias ssl-acme-install='() {
+_ssl_aliases_ssl_acme_install() {
   local usage_text="Install acme.sh into the current user environment.\nUsage:\n ssl-acme-install [email:ACME_DEFAULT_EMAIL|EMAIL] [source:github|gitee] [home_root:$HOME/.acme.sh]\nExamples:\n ssl-acme-install ops@example.com\n ssl-acme-install ops@example.com gitee ~/.acme.sh"
   local email_value="$1"
   local source_name="${2:-github}"
@@ -657,9 +657,11 @@ alias ssl-acme-install='() {
   rm -rf "$work_root"
   echo "Success: acme.sh installed at $home_root"
   echo "Run ssl-acme --list to verify the install."
-}' # Install acme.sh with user-scoped defaults and official mirrors
+}
 
-alias ssl-acme='() {
+alias ssl-acme-install='_ssl_aliases_ssl_acme_install' # Install acme.sh with user-scoped defaults and official mirrors
+
+_ssl_aliases_ssl_acme() {
   local usage_text="Run the installed acme.sh client.\nUsage:\n ssl-acme <acme_args...>\nExamples:\n ssl-acme --list\n ssl-acme --issue -d example.com --webroot /var/www/html"
 
   if [ $# -eq 0 ]; then
@@ -668,12 +670,14 @@ alias ssl-acme='() {
   fi
 
   _run_acme_ssl_aliases "$@"
-}' # Run acme.sh without remembering the install path
+}
+
+alias ssl-acme='_ssl_aliases_ssl_acme' # Run acme.sh without remembering the install path
 
 # Certificate generation aliases
 # ------------------------------
 
-alias ssl-self='() {
+_ssl_aliases_ssl_self() {
   local usage_text="Generate a self-signed certificate with SAN support.\nUsage:\n ssl-self <common_name:localhost> [days:365] [rsa_bits:2048] [output_root:./ssl] [--san dns1,dns2]\nExamples:\n ssl-self localhost\n ssl-self api.example.com 825 4096 ./ssl --san api.example.com,internal.example.com"
   local common_name="${1:-localhost}"
   local days_value="${2:-365}"
@@ -749,9 +753,11 @@ alias ssl-self='() {
   echo "Certificate: $cert_target"
   echo "Config: $config_target"
   _show_cert_summary_from_pem_ssl_aliases "$cert_target"
-}' # Generate a self-signed certificate with sensible SAN defaults
+}
 
-alias ssl-csr='() {
+alias ssl-self='_ssl_aliases_ssl_self' # Generate a self-signed certificate with sensible SAN defaults
+
+_ssl_aliases_ssl_csr() {
   local usage_text="Generate a CSR and private key with SAN support.\nUsage:\n ssl-csr <common_name:example.com> [rsa_bits:2048] [output_root:./ssl] [--san dns1,dns2]\nExamples:\n ssl-csr example.com\n ssl-csr api.example.com 4096 ./ssl --san api.example.com,internal.example.com"
   local common_name="${1:-example.com}"
   local bits_value="${2:-2048}"
@@ -821,12 +827,14 @@ alias ssl-csr='() {
   echo "CSR: $csr_target"
   echo "Config: $config_target"
   openssl req -in "$csr_target" -noout -subject -verify 2>/dev/null || true
-}' # Generate a CSR and private key with SAN support
+}
+
+alias ssl-csr='_ssl_aliases_ssl_csr' # Generate a CSR and private key with SAN support
 
 # Certificate inspection aliases
 # ------------------------------
 
-alias ssl-show='() {
+_ssl_aliases_ssl_show() {
   local usage_text="Show certificate summary from PEM, DER, PKCS#7, or PKCS#12.\nUsage:\n ssl-show <cert_source>\nExamples:\n ssl-show ./example.crt\n ssl-show ./bundle.p12"
   local cert_source="$1"
 
@@ -849,9 +857,11 @@ alias ssl-show='() {
   fi
 
   _show_cert_summary_ssl_aliases "$cert_source"
-}' # Show a concise certificate summary from common certificate formats
+}
 
-alias ssl-probe='() {
+alias ssl-show='_ssl_aliases_ssl_show' # Show a concise certificate summary from common certificate formats
+
+_ssl_aliases_ssl_probe() {
   local usage_text="Probe a remote TLS service and show certificate summary.\nUsage:\n ssl-probe <host> [port:443]\nExamples:\n ssl-probe example.com\n ssl-probe example.com 8443"
   local host_value="$1"
   local port_value="${2:-443}"
@@ -902,9 +912,11 @@ alias ssl-probe='() {
 
   rm -f "$bundle_target" "$leaf_target"
   return "$command_exit"
-}' # Show subject, issuer, dates, SANs, and verify code for a remote TLS service
+}
 
-alias ssl-exp='() {
+alias ssl-probe='_ssl_aliases_ssl_probe' # Show subject, issuer, dates, SANs, and verify code for a remote TLS service
+
+_ssl_aliases_ssl_exp() {
   local usage_text="Show remote certificate expiration and remaining days.\nUsage:\n ssl-exp <host> [port:443]\nExamples:\n ssl-exp example.com\n ssl-exp example.com 8443"
   local host_value="$1"
   local port_value="${2:-443}"
@@ -964,9 +976,11 @@ alias ssl-exp='() {
       _show_error_ssl_aliases "Warning: The certificate will expire in less than 30 days."
     fi
   fi
-}' # Show remote certificate expiration time and remaining days
+}
 
-alias ssl-fetch='() {
+alias ssl-exp='_ssl_aliases_ssl_exp' # Show remote certificate expiration time and remaining days
+
+_ssl_aliases_ssl_fetch() {
   local usage_text="Fetch the leaf certificate from a remote TLS service.\nUsage:\n ssl-fetch <host> [port:443] [output_target:./host-port.pem]\nExamples:\n ssl-fetch example.com\n ssl-fetch example.com 8443 ./example.pem"
   local host_value="$1"
   local port_value="${2:-443}"
@@ -1022,9 +1036,11 @@ alias ssl-fetch='() {
 
   rm -f "$bundle_target" "$leaf_target"
   echo "Success: Saved certificate to $output_target"
-}' # Fetch the leaf certificate from a remote TLS endpoint
+}
 
-alias ssl-chain='() {
+alias ssl-fetch='_ssl_aliases_ssl_fetch' # Fetch the leaf certificate from a remote TLS endpoint
+
+_ssl_aliases_ssl_chain() {
   local usage_text="Fetch and split the remote certificate chain into numbered PEM files.\nUsage:\n ssl-chain <host> [port:443] [output_root:./ssl-chain-host-port]\nExamples:\n ssl-chain example.com\n ssl-chain example.com 443 ./ssl-chain"
   local host_value="$1"
   local port_value="${2:-443}"
@@ -1090,9 +1106,11 @@ alias ssl-chain='() {
   echo "Success: Saved $split_count certificates into $output_root"
   echo "Leaf: $output_root/leaf.pem"
   echo "Full Chain: $output_root/fullchain.pem"
-}' # Fetch and split the full remote certificate chain
+}
 
-alias ssl-key-match='() {
+alias ssl-chain='_ssl_aliases_ssl_chain' # Fetch and split the full remote certificate chain
+
+_ssl_aliases_ssl_key_match() {
   local usage_text="Verify that a certificate matches a private key.\nUsage:\n ssl-key-match <cert_source> <key_source>\nExamples:\n ssl-key-match ./example.crt ./example.key"
   local cert_source="$1"
   local key_source="$2"
@@ -1135,12 +1153,14 @@ alias ssl-key-match='() {
 
   _show_error_ssl_aliases "Match: no"
   return 1
-}' # Check whether a certificate and private key belong together
+}
+
+alias ssl-key-match='_ssl_aliases_ssl_key_match' # Check whether a certificate and private key belong together
 
 # Certificate packaging aliases
 # -----------------------------
 
-alias ssl-convert='() {
+_ssl_aliases_ssl_convert() {
   local usage_text="Convert certificate formats and export PKCS#12 bundles.\nUsage:\n ssl-convert <input_source> <output_format:pem|der|p12|pfx> <output_target> [key_source] [ca_source]\nExamples:\n ssl-convert ./example.crt der ./example.der\n ssl-convert ./example.crt p12 ./example.p12 ./example.key ./chain.pem"
   local input_source="$1"
   local format_name="$2"
@@ -1167,9 +1187,11 @@ alias ssl-convert='() {
   fi
 
   _convert_cert_ssl_aliases "$input_source" "$format_name" "$output_target" "$key_source" "$ca_source"
-}' # Convert between PEM, DER, and PKCS#12 certificate bundles
+}
 
-alias ssl-p12='() {
+alias ssl-convert='_ssl_aliases_ssl_convert' # Convert between PEM, DER, and PKCS#12 certificate bundles
+
+_ssl_aliases_ssl_p12() {
   local usage_text="Pack certificate and key into a PKCS#12 bundle.\nUsage:\n ssl-p12 <cert_source> <key_source> [output_target:./name.p12] [ca_source]\nExamples:\n ssl-p12 ./example.crt ./example.key\n ssl-p12 ./example.crt ./example.key ./example.p12 ./chain.pem"
   local cert_source="$1"
   local key_source="$2"
@@ -1207,12 +1229,14 @@ alias ssl-p12='() {
   fi
 
   _convert_cert_ssl_aliases "$cert_source" "p12" "$output_target" "$key_source" "$ca_source"
-}' # Create a PKCS#12 bundle from a certificate and private key
+}
+
+alias ssl-p12='_ssl_aliases_ssl_p12' # Create a PKCS#12 bundle from a certificate and private key
 
 # Help and compatibility aliases
 # ------------------------------
 
-alias ssl-help='() {
+_ssl_aliases_ssl_help() {
   echo "SSL Alias Toolkit"
   echo "================="
   echo "Canonical commands:"
@@ -1237,32 +1261,14 @@ alias ssl-help='() {
   echo "  ssl-check         -> ssl-probe"
   echo "  ssl-expires       -> ssl-exp"
   echo "  ssl-extract       -> ssl-fetch"
-}' # Show the SSL toolkit command index and compatibility aliases
+}
 
-alias install-acmesh='() {
-  ssl-acme-install "$@"
-}' # Backward-compatible alias for ssl-acme-install
+alias ssl-help='_ssl_aliases_ssl_help' # Show the SSL toolkit command index and compatibility aliases
 
-alias acme.sh='() {
-  _run_acme_ssl_aliases "$@"
-}' # Backward-compatible alias for ssl-acme
-
-alias ssl-self-signed='() {
-  ssl-self "$@"
-}' # Backward-compatible alias for ssl-self
-
-alias ssl-info='() {
-  ssl-show "$@"
-}' # Backward-compatible alias for ssl-show
-
-alias ssl-check='() {
-  ssl-probe "$@"
-}' # Backward-compatible alias for ssl-probe
-
-alias ssl-expires='() {
-  ssl-exp "$@"
-}' # Backward-compatible alias for ssl-exp
-
-alias ssl-extract='() {
-  ssl-fetch "$@"
-}' # Backward-compatible alias for ssl-fetch
+alias install-acmesh='_ssl_aliases_ssl_acme_install' # Backward-compatible alias for ssl-acme-install
+alias acme.sh='_run_acme_ssl_aliases' # Backward-compatible alias for ssl-acme
+alias ssl-self-signed='_ssl_aliases_ssl_self' # Backward-compatible alias for ssl-self
+alias ssl-info='_ssl_aliases_ssl_show' # Backward-compatible alias for ssl-show
+alias ssl-check='_ssl_aliases_ssl_probe' # Backward-compatible alias for ssl-probe
+alias ssl-expires='_ssl_aliases_ssl_exp' # Backward-compatible alias for ssl-exp
+alias ssl-extract='_ssl_aliases_ssl_fetch' # Backward-compatible alias for ssl-fetch

@@ -26,6 +26,8 @@ The `command` directory contains documentation specifically focused on command u
 
 ## General Documentation
 
+- [Zshrc Aliases Development Guide](ZSHRC_ALIASES_GUIDE.md): Shared alias style, simplification rules, safety boundaries, and validation examples.
+
 The `general` directory contains general-purpose documentation that doesn't fit into the other categories, including conceptual guides, architectural overviews, and reference materials.
 
 ## Templates

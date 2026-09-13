@@ -2712,42 +2712,26 @@ _pdf_help_pdf_aliases() {
   _pdf_show_usage_pdf_aliases "PDF alias overview\n\nAll commands accept one or more PDF files or directories unless noted otherwise.\nDirectory inputs are scanned recursively for PDF-only commands. pdf-from and pdf-from-images scan directory inputs non-recursively unless --recursive is used.\n\nCommands:\n  pdf-info              Show metadata for one or more PDFs\n  pdf-img               Export pages to png or jpg images\n  pdf-to-jpg            Shortcut for pdf-img --format jpg\n  pdf-compress          Compress one or more PDFs\n  pdf-wm                Add text or image watermarks to one or more PDFs\n  pdf-encrypt           Encrypt one or more PDFs\n  pdf-merge             Merge many PDFs into one output file\n  pdf-split             Split PDFs into single-page PDFs\n  pdf-rotate            Rotate PDFs by 90, 180, or 270 degrees\n  pdf-extract           Export a page range from one or more PDFs\n  pdf-raster            Rebuild PDFs as image-based PDFs\n  pdf-text              Export text from one or more PDFs\n  pdf-from              Convert Office or LibreOffice documents to PDF\n  pdf-from-images       Combine ordered images into a single PDF\n  pdf-scan              Alias of pdf-from-images for scanned images\n  office-to-pdf         Alias of pdf-from for Office documents\n\nBatch wrappers:\n  pdf-img-batch\n  pdf-compress-batch\n  pdf-raster-batch\n  pdf-from-batch\n\nRun any command with --help for detailed usage."
 }
 
-_pdf_batch_to_images_pdf_aliases() {
-  _pdf_to_images_pdf_aliases "$@"
-}
-
-_pdf_batch_compress_pdf_aliases() {
-  _pdf_compress_pdf_aliases "$@"
-}
-
-_pdf_batch_to_image_pdf_pdf_aliases() {
-  _pdf_to_image_pdf_pdf_aliases "$@"
-}
-
-_pdf_batch_from_office_pdf_aliases() {
-  _pdf_from_office_pdf_aliases "$@"
-}
-
 # PDF Aliases
 # ### --- ###
-alias pdf-info='() { _pdf_info_pdf_aliases "$@"; }'
-alias pdf-img='() { _pdf_to_images_pdf_aliases "$@"; }'
-alias pdf-img-batch='() { _pdf_batch_to_images_pdf_aliases "$@"; }'
-alias pdf-to-jpg='() { _pdf_to_jpg_pdf_aliases "$@"; }'
-alias pdf-compress='() { _pdf_compress_pdf_aliases "$@"; }'
-alias pdf-compress-batch='() { _pdf_batch_compress_pdf_aliases "$@"; }'
-alias pdf-wm='() { _pdf_watermark_pdf_aliases "$@"; }'
-alias pdf-encrypt='() { _pdf_encrypt_pdf_aliases "$@"; }'
-alias pdf-merge='() { _pdf_merge_pdf_aliases "$@"; }'
-alias pdf-split='() { _pdf_split_pdf_aliases "$@"; }'
-alias pdf-rotate='() { _pdf_rotate_pdf_aliases "$@"; }'
-alias pdf-extract='() { _pdf_extract_pdf_aliases "$@"; }'
-alias pdf-raster='() { _pdf_to_image_pdf_pdf_aliases "$@"; }'
-alias pdf-raster-batch='() { _pdf_batch_to_image_pdf_pdf_aliases "$@"; }'
-alias pdf-text='() { _pdf_to_text_pdf_aliases "$@"; }'
-alias pdf-from='() { _pdf_from_office_pdf_aliases "$@"; }'
-alias pdf-from-batch='() { _pdf_batch_from_office_pdf_aliases "$@"; }'
-alias pdf-from-images='() { _pdf_images_to_pdf_pdf_aliases "$@"; }'
-alias pdf-scan='() { _pdf_images_to_pdf_pdf_aliases "$@"; }'
-alias office-to-pdf='() { _pdf_from_office_pdf_aliases "$@"; }'
-alias pdf-help='() { _pdf_help_pdf_aliases "$@"; }'
+alias pdf-info='_pdf_info_pdf_aliases'
+alias pdf-img='_pdf_to_images_pdf_aliases'
+alias pdf-img-batch='_pdf_to_images_pdf_aliases'
+alias pdf-to-jpg='_pdf_to_jpg_pdf_aliases'
+alias pdf-compress='_pdf_compress_pdf_aliases'
+alias pdf-compress-batch='_pdf_compress_pdf_aliases'
+alias pdf-wm='_pdf_watermark_pdf_aliases'
+alias pdf-encrypt='_pdf_encrypt_pdf_aliases'
+alias pdf-merge='_pdf_merge_pdf_aliases'
+alias pdf-split='_pdf_split_pdf_aliases'
+alias pdf-rotate='_pdf_rotate_pdf_aliases'
+alias pdf-extract='_pdf_extract_pdf_aliases'
+alias pdf-raster='_pdf_to_image_pdf_pdf_aliases'
+alias pdf-raster-batch='_pdf_to_image_pdf_pdf_aliases'
+alias pdf-text='_pdf_to_text_pdf_aliases'
+alias pdf-from='_pdf_from_office_pdf_aliases'
+alias pdf-from-batch='_pdf_from_office_pdf_aliases'
+alias pdf-from-images='_pdf_images_to_pdf_pdf_aliases'
+alias pdf-scan='_pdf_images_to_pdf_pdf_aliases'
+alias office-to-pdf='_pdf_from_office_pdf_aliases'
+alias pdf-help='_pdf_help_pdf_aliases'

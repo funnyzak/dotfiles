@@ -92,7 +92,7 @@ _tcpdump_ip_proto() {
 # Basic Packet Capturing Commands
 # ------------------------------
 
-alias tcpd-basic='() {
+_tcpdump_aliases_tcpd_basic() {
   echo "Basic tcpdump with IP addresses."
   echo "Usage: tcpd-basic [options]"
   echo "Options:"
@@ -136,107 +136,52 @@ alias tcpd-basic='() {
   else
     sudo tcpdump $options
   fi
-}' # Listen to all ports, directly display IP addresses
+}
 
-alias tcpd-detail='() {
-  echo "Detailed tcpdump with verbose output."
-  echo "Usage: tcpd-detail [options]"
-  echo "Options:"
-  echo "  -d      Show only packets with data payload (no TCP control packets)"
-  echo "  -c <count:10>  Show only specified number of packets"
+alias tcpd-basic='_tcpdump_aliases_tcpd_basic' # Listen to all ports, directly display IP addresses
 
-  # Check if tcpdump is installed
-  _tcpdump_check_installed || return 1
-
-  # Parse options
-  local data_only=false
-  local packet_count=""
-  local OPTIND=1
-
-  while getopts ":dc:" opt; do
+_tcpdump_aliases_capture() {
+  local mode="$1" opt
+  local OPTIND=1 OPTARG
+  local capture_args=(-nnvvS) filter=""
+  shift
+  if [ "$mode" = full ]; then
+    capture_args=(-nnvvXS -s 0)
+  fi
+  while getopts ":dc:s:h" opt; do
     case "$opt" in
-      d) data_only=true ;;
-      c) packet_count="$OPTARG" ;;
-      \?) _tcpdump_error "Invalid option: -$OPTARG"; return 1 ;;
+      d) filter="$_TCPDUMP_DATA_FILTER" ;;
+      c|s)
+        case "$OPTARG" in
+          ""|*[!0-9]*) _tcpdump_error "-$opt requires a non-negative integer"; return 1 ;;
+        esac
+        if [ "$opt" = c ] && [ "$OPTARG" -eq 0 ]; then
+          _tcpdump_error "Packet count must be greater than zero"; return 1
+        fi
+        capture_args+=("-$opt" "$OPTARG")
+        ;;
+      h) echo "Usage: tcpd-$mode [-d] [-c count] [-s snaplen] [filter...]"; return 0 ;;
+      *) _tcpdump_error "Invalid or incomplete option: -$OPTARG"; return 1 ;;
     esac
   done
-  shift $((OPTIND-1))
-
-  local filter=""
-  local options="-nnvvS"
-
-  if [ "$data_only" = true ]; then
-    filter="$_TCPDUMP_DATA_FILTER"
-    echo "Running detailed tcpdump with data payload only..."
-  else
-    echo "Running detailed tcpdump..."
-  fi
-
-  if [ -n "$packet_count" ]; then
-    options="$options -c $packet_count"
-    echo "Limiting output to $packet_count packets..."
-  fi
-
-  if [ -n "$filter" ]; then
-    sudo tcpdump $options "$filter"
-  else
-    sudo tcpdump $options
-  fi
-}' # Display detailed data packets with tos, ttl, checksum
-
-alias tcpd-full='() {
-  echo "Full tcpdump with hex and ascii output."
-  echo "Usage: tcpd-full [options]"
-  echo "Options:"
-  echo "  -d      Show only packets with data payload (no TCP control packets)"
-  echo "  -c <count:10>  Show only specified number of packets"
-  echo "  -s <snaplen:0> Set snapshot length (0 = capture whole packet)"
-
-  # Check if tcpdump is installed
+  shift $((OPTIND - 1))
   _tcpdump_check_installed || return 1
-
-  # Parse options
-  local data_only=false
-  local packet_count=""
-  local snap_len="0"
-  local OPTIND=1
-
-  while getopts ":dc:s:" opt; do
-    case "$opt" in
-      d) data_only=true ;;
-      c) packet_count="$OPTARG" ;;
-      s) snap_len="$OPTARG" ;;
-      \?) _tcpdump_error "Invalid option: -$OPTARG"; return 1 ;;
-    esac
-  done
-  shift $((OPTIND-1))
-
-  local filter=""
-  local options="-nnvvXSs $snap_len"
-
-  if [ "$data_only" = true ]; then
-    filter="$_TCPDUMP_DATA_FILTER"
-    echo "Running full tcpdump with data payload only..."
-  else
-    echo "Running full tcpdump with hex and ascii output..."
-  fi
-
-  if [ -n "$packet_count" ]; then
-    options="$options -c $packet_count"
-    echo "Limiting output to $packet_count packets..."
-  fi
-
   if [ -n "$filter" ]; then
-    sudo tcpdump $options "$filter"
+    [ $# -eq 0 ] || filter="($filter) and ($*)"
+    capture_args+=("$filter")
   else
-    sudo tcpdump $options
+    capture_args+=("$@")
   fi
-}' # Display all data information with hex and ascii output
+  sudo tcpdump "${capture_args[@]}"
+}
+
+alias tcpd-detail='_tcpdump_aliases_capture detail' # Capture verbose packets
+alias tcpd-full='_tcpdump_aliases_capture full' # Capture packets with hex and ASCII output
 
 # Interface Monitoring Commands
 # ----------------------------
 
-alias tcpd-iface='() {
+_tcpdump_aliases_tcpd_iface() {
   echo "Monitor specific network interface."
   echo "Usage: tcpd-iface <interface_name> [options]"
   echo "Options:"
@@ -297,12 +242,14 @@ alias tcpd-iface='() {
   else
     sudo tcpdump -i "$interface" $options
   fi
-}' # Listen to the specified network interface
+}
+
+alias tcpd-iface='_tcpdump_aliases_tcpd_iface' # Listen to the specified network interface
 
 # Port Monitoring Commands
 # ----------------------
 
-alias tcpd-port='() {
+_tcpdump_aliases_tcpd_port() {
   echo "Monitor specific port and interface."
   echo "Usage: tcpd-port [port_number] [interface_name:any] [options]"
   echo "Example: tcpd-port 80 eth0 -d"
@@ -376,9 +323,11 @@ alias tcpd-port='() {
   fi
 
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Filter by specified port and interface
+}
 
-alias tcpd-port-detail='() {
+alias tcpd-port='_tcpdump_aliases_tcpd_port' # Filter by specified port and interface
+
+_tcpdump_aliases_tcpd_port_detail() {
   echo "Monitor specific port and interface with detailed output."
   echo "Usage: tcpd-port-detail [port_number] [interface_name:any] [options]"
   echo "Example: tcpd-port-detail 443 eth0 -d"
@@ -445,9 +394,11 @@ alias tcpd-port-detail='() {
   fi
 
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Filter with detailed hex and ascii output for specified port
+}
 
-alias tcpd-any-port='() {
+alias tcpd-port-detail='_tcpdump_aliases_tcpd_port_detail' # Filter with detailed hex and ascii output for specified port
+
+_tcpdump_aliases_tcpd_any_port() {
   echo "Monitor any interface for specific port with detailed output."
   echo "Usage: tcpd-any-port <port_number> [options]"
   echo "Example: tcpd-any-port 8080 -v"
@@ -488,9 +439,11 @@ alias tcpd-any-port='() {
 
   echo "Monitoring any interface for port $port_number with $detail_option output"
   sudo tcpdump $detail_option -i any port "$port_number"
-}' # View detailed packets on any interface for a specific port
+}
 
-alias tcpd-src-port='() {
+alias tcpd-any-port='_tcpdump_aliases_tcpd_any_port' # View detailed packets on any interface for a specific port
+
+_tcpdump_aliases_tcpd_src_port() {
   echo "Monitor traffic from source IP to specific port."
   echo "Usage: tcpd-src-port <interface_name> <source_ip> <port_number>"
   echo "Example: tcpd-src-port eth0 192.168.1.10 80"
@@ -506,9 +459,11 @@ alias tcpd-src-port='() {
 
   echo "Monitoring interface $1 for traffic from $2 to port $3"
   sudo tcpdump -i "$1" -nvvvXS src "$2" and port "$3"
-}' # Filter source IP and port data packets
+}
 
-alias tcpd-portrange='() {
+alias tcpd-src-port='_tcpdump_aliases_tcpd_src_port' # Filter source IP and port data packets
+
+_tcpdump_aliases_tcpd_portrange() {
   echo "Monitor port range with size filter."
   echo "Usage: tcpd-portrange <port_range> <size_operator>"
   echo "Example: tcpd-portrange 21-23 \"greater 1000\""
@@ -524,12 +479,14 @@ alias tcpd-portrange='() {
 
   echo "Monitoring port range $1 with size filter $2"
   sudo tcpdump portrange "$1" and "$2"
-}' # Monitor port range and filter by size
+}
+
+alias tcpd-portrange='_tcpdump_aliases_tcpd_portrange' # Monitor port range and filter by size
 
 # Network Monitoring Commands
 # -------------------------
 
-alias tcpd-network='() {
+_tcpdump_aliases_tcpd_network() {
   echo "Monitor traffic between networks."
   echo "Usage: tcpd-network <src_network/mask> <dst_network1/mask> [dst_network2/mask]"
   echo "Example: tcpd-network 192.168.1.0/24 10.0.0.0/8"
@@ -550,9 +507,11 @@ alias tcpd-network='() {
     echo "Monitoring traffic from $1 to $2"
     sudo tcpdump -nvX src net "$1" and dst net "$2"
   fi
-}' # Monitor traffic between network segments
+}
 
-alias tcpd-subnet='() {
+alias tcpd-network='_tcpdump_aliases_tcpd_network' # Monitor traffic between network segments
+
+_tcpdump_aliases_tcpd_subnet() {
   echo "Monitor subnet traffic."
   echo "Usage: tcpd-subnet <network/mask>"
   echo "Example: tcpd-subnet 192.168.1.0/24"
@@ -568,9 +527,11 @@ alias tcpd-subnet='() {
 
   echo "Monitoring subnet traffic for $1"
   sudo tcpdump net "$1"
-}' # Monitor subnet traffic
+}
 
-alias tcpd-src-dst='() {
+alias tcpd-subnet='_tcpdump_aliases_tcpd_subnet' # Monitor subnet traffic
+
+_tcpdump_aliases_tcpd_src_dst() {
   echo "Monitor traffic from source IP to destination port."
   echo "Usage: tcpd-src-dst <source_ip> <destination_port>"
   echo "Example: tcpd-src-dst 192.168.1.10 443"
@@ -586,12 +547,14 @@ alias tcpd-src-dst='() {
 
   echo "Monitoring traffic from $1 to destination port $2"
   sudo tcpdump -nnvS src "$1" and dst port "$2"
-}' # Monitor traffic from source IP to destination port
+}
+
+alias tcpd-src-dst='_tcpdump_aliases_tcpd_src_dst' # Monitor traffic from source IP to destination port
 
 # Advanced Filtering Commands
 # -------------------------
 
-alias tcpd-size='() {
+_tcpdump_aliases_tcpd_size() {
   echo "Filter packets by size."
   echo "Usage: tcpd-size <comparison_operator>"
   echo "Example: tcpd-size \"greater 1000\""
@@ -607,9 +570,11 @@ alias tcpd-size='() {
 
   echo "Filtering packets by size: $1"
   sudo tcpdump "$1"
-}' # Filter data packets by size
+}
 
-alias tcpd-complex='() {
+alias tcpd-size='_tcpdump_aliases_tcpd_size' # Filter data packets by size
+
+_tcpdump_aliases_tcpd_complex() {
   echo "Complex filtering with multiple conditions."
   echo "Usage: tcpd-complex <interface_name> <port_number> <min_size> <network/mask>"
   echo "Example: tcpd-complex eth0 80 1000 192.168.1.0/24"
@@ -625,12 +590,14 @@ alias tcpd-complex='() {
 
   echo "Monitoring interface $1 for port $2, packets larger than $3 bytes, on network $4"
   sudo tcpdump -i "$1" -nvvXS port "$2" and greater "$3" and net "$4"
-}' # Complex filtering condition combination
+}
+
+alias tcpd-complex='_tcpdump_aliases_tcpd_complex' # Complex filtering condition combination
 
 # Utility Commands
 # --------------
 
-alias tcpd-save='() {
+_tcpdump_aliases_tcpd_save() {
   echo "Save packet capture to file."
   echo "Usage: tcpd-save <filename.pcap> <filter_expression>"
   echo "Example: tcpd-save capture.pcap \"port 80\""
@@ -646,9 +613,11 @@ alias tcpd-save='() {
 
   echo "Saving packet capture to $1 with filter: ${@:2}"
   sudo tcpdump -w "$1" "${@:2}"
-}' # Save the captured data packets to a file
+}
 
-alias tcpd-read='() {
+alias tcpd-save='_tcpdump_aliases_tcpd_save' # Save the captured data packets to a file
+
+_tcpdump_aliases_tcpd_read() {
   echo "Read packet capture from file."
   echo "Usage: tcpd-read <filename.pcap> [filter_expression]"
   echo "Example: tcpd-read capture.pcap \"port 80\""
@@ -674,12 +643,14 @@ alias tcpd-read='() {
     echo "Reading packet capture from $1 with filter: ${@:2}"
     sudo tcpdump -r "$1" -nnvvXS "${@:2}"
   fi
-}' # Read captured data from a pcap file
+}
+
+alias tcpd-read='_tcpdump_aliases_tcpd_read' # Read captured data from a pcap file
 
 # HTTP Traffic Analysis Commands
 # ---------------------------
 
-alias tcpd-http='() {
+_tcpdump_aliases_tcpd_http() {
   echo "Monitor HTTP traffic with content."
   echo "Usage: tcpd-http [port_number:80] [interface_name:any] [options]"
   echo "Example: tcpd-http 8080 eth0 -a"
@@ -724,9 +695,11 @@ alias tcpd-http='() {
     http_filter="(((ip[2:2] - ((ip[0]&0xf)<<2)) - ((tcp[12]&0xf0)>>2)) != 0)"
   fi
   _tcpdump_format_http "$format_type" "$port_number" "$interface_name" "$http_filter"
-}' # Monitor HTTP traffic with content in human-readable format
+}
 
-alias tcpd-http-head='() {
+alias tcpd-http='_tcpdump_aliases_tcpd_http' # Monitor HTTP traffic with content in human-readable format
+
+_tcpdump_aliases_tcpd_http_head() {
   echo "Display HTTP headers from captured traffic."
   echo "Usage: tcpd-http-head [port_number:80] [interface_name:any]"
   echo "Example: tcpd-http-head 8080 eth0"
@@ -748,9 +721,11 @@ alias tcpd-http-head='() {
   # HTTP filter for packets with data, optimized for header display
   local http_filter="(((ip[2:2] - ((ip[0]&0xf)<<2)) - ((tcp[12]&0xf0)>>2)) != 0)"
   _tcpdump_format_http "headers" "$port_number" "$interface_name" "$http_filter"
-}' # Display only HTTP headers in a readable format
+}
 
-alias tcpd-https='() {
+alias tcpd-http-head='_tcpdump_aliases_tcpd_http_head' # Display only HTTP headers in a readable format
+
+_tcpdump_aliases_tcpd_https() {
   echo "Monitor HTTPS traffic on a specific port and interface."
   echo "Usage: tcpd-https [port_number:443] [interface_name:any]"
   echo "Example: tcpd-https 8443 eth0"
@@ -785,9 +760,11 @@ alias tcpd-https='() {
 
   echo "Monitoring HTTPS traffic on port $port_number, interface $interface_name"
   _tcpdump_format_http "$format_type" "$port_number" "$interface_name" ""
-}' # Monitor HTTPS encrypted traffic with options for display format
+}
 
-alias tcpd-http-get='() {
+alias tcpd-https='_tcpdump_aliases_tcpd_https' # Monitor HTTPS encrypted traffic with options for display format
+
+_tcpdump_aliases_tcpd_http_get() {
   echo "Monitor HTTP GET requests."
   echo "Usage: tcpd-http-get [port_number:80] [interface_name:any] [options]"
   echo "Example: tcpd-http-get 8080 eth0 -v"
@@ -823,9 +800,11 @@ alias tcpd-http-get='() {
   local options="-s 0 -A"
   [ "$verbose" = true ] && options="-nvvvs 0 -A"
   sudo tcpdump -i "$interface_name" $options "tcp port $port_number and (tcp[((tcp[12:1] & 0xf0) >> 2):4] = 0x47455420)" # GET
-}' # Monitor HTTP GET requests with human-readable output
+}
 
-alias tcpd-http-post='() {
+alias tcpd-http-get='_tcpdump_aliases_tcpd_http_get' # Monitor HTTP GET requests with human-readable output
+
+_tcpdump_aliases_tcpd_http_post() {
   echo "Monitor HTTP POST requests."
   echo "Usage: tcpd-http-post [port_number:80] [interface_name:any]"
   echo "Example: tcpd-http-post 8080 eth0"
@@ -846,9 +825,11 @@ alias tcpd-http-post='() {
   echo "Monitoring HTTP POST requests on port $port_number, interface $interface_name"
   # Match the "POST " string in ASCII
   sudo tcpdump -i "$interface_name" -s 0 -A "tcp port $port_number and (tcp[((tcp[12:1] & 0xf0) >> 2):4] = 0x504f5354)" # POST
-}' # Monitor HTTP POST requests with human-readable output
+}
 
-alias tcpd-http-req='() {
+alias tcpd-http-post='_tcpdump_aliases_tcpd_http_post' # Monitor HTTP POST requests with human-readable output
+
+_tcpdump_aliases_tcpd_http_req() {
   echo "Monitor HTTP request methods (GET, POST, PUT, DELETE, etc)."
   echo "Usage: tcpd-http-req [method:all] [port_number:80] [interface_name:any]"
   echo "Example: tcpd-http-req GET 8080 eth0"
@@ -920,9 +901,11 @@ alias tcpd-http-req='() {
   local cmd_options="-s 0 -A"
   [ "$verbose" = true ] && cmd_options="-nvvvs 0 -A"
   sudo tcpdump -i "$interface_name" $cmd_options "tcp port $port_number and ($filter_expr)"
-}' # Monitor specific HTTP request methods with human-readable output
+}
 
-alias tcpd-http-url='() {
+alias tcpd-http-req='_tcpdump_aliases_tcpd_http_req' # Monitor specific HTTP request methods with human-readable output
+
+_tcpdump_aliases_tcpd_http_url() {
   echo "Monitor HTTP traffic containing specific URL patterns."
   echo "Usage: tcpd-http-url <url_pattern> [port_number:80] [interface_name:any]"
   echo "Example: tcpd-http-url \"login\" 80 any"
@@ -951,12 +934,14 @@ alias tcpd-http-url='() {
   echo "Monitoring HTTP traffic containing \"$url_pattern\" on port $port_number, interface $interface_name"
   # Use ASCII display and grep for the pattern
   sudo tcpdump -i "$interface_name" -s 0 -A "tcp port $port_number" | grep --line-buffered "$url_pattern"
-}' # Monitor HTTP traffic containing specific URL patterns
+}
+
+alias tcpd-http-url='_tcpdump_aliases_tcpd_http_url' # Monitor HTTP traffic containing specific URL patterns
 
 # Protocol-Specific Monitoring Commands
 # ---------------------------------
 
-alias tcpd-dns='() {
+_tcpdump_aliases_tcpd_dns() {
   echo "Monitor DNS traffic."
   echo "Usage: tcpd-dns [interface_name:any] [options]"
   echo "Example: tcpd-dns eth0 -v"
@@ -1022,9 +1007,11 @@ alias tcpd-dns='() {
 
   echo "Monitoring DNS traffic on port $dns_port, interface $interface_name"
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor DNS queries and responses
+}
 
-alias tcpd-icmp='() {
+alias tcpd-dns='_tcpdump_aliases_tcpd_dns' # Monitor DNS queries and responses
+
+_tcpdump_aliases_tcpd_icmp() {
   echo "Monitor ICMP traffic."
   echo "Usage: tcpd-icmp [interface_name:any] [options]"
   echo "Example: tcpd-icmp eth0 -t echo-request"
@@ -1098,9 +1085,11 @@ alias tcpd-icmp='() {
 
   echo "Monitoring ICMP traffic on interface $interface_name"
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor ICMP traffic (ping, traceroute, etc.)
+}
 
-alias tcpd-tcp-flags='() {
+alias tcpd-icmp='_tcpdump_aliases_tcpd_icmp' # Monitor ICMP traffic (ping, traceroute, etc.)
+
+_tcpdump_aliases_tcpd_tcp_flags() {
   echo "Monitor TCP traffic with specific flag combinations."
   echo "Usage: tcpd-tcp-flags [flag_type] [interface_name:any] [options]"
   echo "Example: tcpd-tcp-flags syn eth0 -v"
@@ -1199,9 +1188,11 @@ alias tcpd-tcp-flags='() {
 
   echo "Monitoring TCP flags on interface $interface_name"
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor specific TCP flag combinations
+}
 
-alias tcpd-handshake='() {
+alias tcpd-tcp-flags='_tcpdump_aliases_tcpd_tcp_flags' # Monitor specific TCP flag combinations
+
+_tcpdump_aliases_tcpd_handshake() {
   echo "Monitor TCP 3-way handshake traffic."
   echo "Usage: tcpd-handshake [interface_name:any] [options]"
   echo "Example: tcpd-handshake eth0 -p 80"
@@ -1255,9 +1246,11 @@ alias tcpd-handshake='() {
 
   echo "Monitoring TCP handshake traffic on interface $interface_name"
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor TCP 3-way handshake connections
+}
 
-alias tcpd-udp='() {
+alias tcpd-handshake='_tcpdump_aliases_tcpd_handshake' # Monitor TCP 3-way handshake connections
+
+_tcpdump_aliases_tcpd_udp() {
   echo "Monitor UDP traffic."
   echo "Usage: tcpd-udp [interface_name:any] [options]"
   echo "Example: tcpd-udp eth0 -p 53"
@@ -1321,9 +1314,11 @@ alias tcpd-udp='() {
 
   echo "Monitoring UDP traffic on interface $interface_name"
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor UDP traffic
+}
 
-alias tcpd-retransmit='() {
+alias tcpd-udp='_tcpdump_aliases_tcpd_udp' # Monitor UDP traffic
+
+_tcpdump_aliases_tcpd_retransmit() {
   echo "Monitor TCP retransmissions."
   echo "Usage: tcpd-retransmit [interface_name:any] [options]"
   echo "Example: tcpd-retransmit eth0 -v"
@@ -1371,12 +1366,14 @@ alias tcpd-retransmit='() {
   echo "Monitoring TCP retransmissions on interface $interface_name"
   echo "Note: This is an approximate detection. Some retransmissions might be missed."
   sudo tcpdump -i "$interface_name" $options "$filter"
-}' # Monitor TCP retransmissions (approximate)
+}
+
+alias tcpd-retransmit='_tcpdump_aliases_tcpd_retransmit' # Monitor TCP retransmissions (approximate)
 
 # Advanced Usage Commands
 # ---------------------
 
-alias tcpd-help='() {
+_tcpdump_aliases_tcpd_help() {
   echo "tcpdump aliases help guide"
   echo "-------------------------"
   echo ""
@@ -1441,4 +1438,6 @@ alias tcpd-help='() {
   echo "  tcpd-read         - Read packet capture from file"
   echo ""
   echo "For more detailed help on each command, run the command without parameters."
-}' # Display help information for all tcpdump aliases
+}
+
+alias tcpd-help='_tcpdump_aliases_tcpd_help' # Display help information for all tcpdump aliases

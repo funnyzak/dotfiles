@@ -24,18 +24,9 @@ alias mkcd='() {
 }'  # Create a directory and navigate into it
 
 # 列表显示
-alias ll='() {
-  echo "List files in long format with human-readable sizes.\nUsage:\n ll [directory_path]"
-  ls -lh ${@:-./}
-}'  # List files in long format with human-readable sizes
-alias la='() {
-  echo "List all files including hidden ones.\nUsage:\n la [directory_path]"
-  ls -lah ${@:-./}
-}'  # List all files including hidden ones
-alias lsa='() {
-  echo "List all files including hidden ones in single column.\nUsage:\n lsa [directory_path]"
-  ls -1lah ${@:-./}
-}'  # List all files including hidden ones in single column
+alias ll='command ls -lh' # List files with human-readable sizes
+alias la='command ls -lah' # Include hidden files
+alias lsa='command ls -1lah' # Include hidden files in one column
 alias lsdir='() {
   echo "List only directories.\nUsage:\n lsdir [directory_path]"
   ls -1d ${1:-./}*/
@@ -45,86 +36,74 @@ alias lsfile='() {
   ls -1p ${1:-./} | grep -v /
 }'  # List only files
 
-# 详细列表显示
-alias du1='() {
-  echo "Show size of first-level subdirectories.\nUsage:\n du1 [directory_path]"
-  du_path=${1:-.}
-  if [ "$(uname)" = "Darwin" ]; then
-    du -h -d 1 "$du_path"
-  else
-    du -h --max-depth=1 "$du_path"
+# Directory size and tree depth share one implementation per operation.
+_directory_aliases_du_depth() {
+  local depth="${1:-}"
+  [ $# -gt 0 ] && shift
+  if [ -z "$depth" ] || [ "$depth" = "--help" ] || [ "$depth" = "-h" ] || [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: du-depth <depth> [directory:.] [--sort]"
+    return 0
   fi
-}'  # Show size of first-level subdirectories
-alias du2='() {
-  echo "Show size of second-level subdirectories.\nUsage:\n du2 [directory_path]"
-  du_path=${1:-.}
-  if [ "$(uname)" = "Darwin" ]; then
-    du -h -d 2 "$du_path"
-  else
-    du -h --max-depth=2 "$du_path"
+  if ! [[ "$depth" =~ ^[0-9]+$ ]]; then
+    echo "Error: Depth must be a non-negative integer." >&2
+    return 1
   fi
-}'  # Show size of second-level subdirectories
-alias du3='() {
-  echo "Show size of third-level subdirectories.\nUsage:\n du3 [directory_path]"
-  du_path=${1:-.}
-  if [ "$(uname)" = "Darwin" ]; then
-    du -h -d 3 "$du_path"
-  else
-    du -h --max-depth=3 "$du_path"
+  local target_dir="." sort_output=0
+  if [ $# -gt 0 ] && [ "$1" != "--sort" ]; then
+    target_dir="$1"
+    shift
   fi
-}'  # Show size of third-level subdirectories
+  if [ "${1:-}" = "--sort" ]; then
+    sort_output=1
+    shift
+  fi
+  if [ $# -gt 0 ]; then
+    echo "Usage: du-depth <depth> [directory:.] [--sort]" >&2
+    return 1
+  fi
+  local depth_option="--max-depth=$depth"
+  [ "$(uname)" = "Darwin" ] && depth_option="-d$depth"
+  if [ "$sort_output" -eq 1 ]; then
+    (set -o pipefail; command du -h "$depth_option" -- "$target_dir" | sort -hr)
+  else
+    command du -h "$depth_option" -- "$target_dir"
+  fi
+}
 
-# 按大小排序
-alias du_sorted='() {
-  echo "Sort directories by size.\nUsage:\n du_sorted [directory_path]"
-  du_path=${1:-.}
-  if [ "$(uname)" = "Darwin" ]; then
-    du -h -d 1 "$du_path" | sort -hr
-  else
-    du -h --max-depth=1 "$du_path" | sort -hr
-  fi
-}'  # Sort directories by size
-alias du_sorted2='() {
-  echo "Sort second-level directories by size.\nUsage:\n du_sorted2 [directory_path]"
-  du_path=${1:-.}
-  if [ "$(uname)" = "Darwin" ]; then
-    du -h -d 2 "$du_path" | sort -hr
-  else
-    du -h --max-depth=2 "$du_path" | sort -hr
-  fi
-}'  # Sort second-level directories by size
+_directory_aliases_du_sorted() {
+  local depth="$1"
+  shift
+  _directory_aliases_du_depth "$depth" "${1:-.}" --sort
+}
 
-# 目录大小统计
-alias dutl='() {
-  echo "Calculate total size of a directory.\nUsage:\n dutl [directory_path]"
-  du -sh ${@:-./}
-}'  # Calculate total size of a directory
+alias du-depth='_directory_aliases_du_depth' # Directory size at a chosen depth
+alias du1='_directory_aliases_du_depth 1' # Directory size at depth 1
+alias du2='_directory_aliases_du_depth 2' # Directory size at depth 2
+alias du3='_directory_aliases_du_depth 3' # Directory size at depth 3
+alias du_sorted='_directory_aliases_du_sorted 1' # Sorted directory sizes at depth 1
+alias du_sorted2='_directory_aliases_du_sorted 2' # Sorted directory sizes at depth 2
+alias dutl='command du -sh' # Total directory size
 
-# 目录树显示
-alias tree1='() {
-  echo "Display directory tree with depth 1.\nUsage:\n tree1 [directory_path]"
-  tree -L 1 ${@:-./}
-}'  # Display directory tree with depth 1
-alias tree2='() {
-  echo "Display directory tree with depth 2.\nUsage:\n tree2 [directory_path]"
-  tree -L 2 ${@:-./}
-}'  # Display directory tree with depth 2
-alias tree3='() {
-  echo "Display directory tree with depth 3.\nUsage:\n tree3 [directory_path]"
-  tree -L 3 ${@:-./}
-}'  # Display directory tree with depth 3
-alias tree4='() {
-  echo "Display directory tree with depth 4.\nUsage:\n tree4 [directory_path]"
-  tree -L 4 ${@:-./}
-}'  # Display directory tree with depth 4
-alias tree5='() {
-  echo "Display directory tree with depth 5.\nUsage:\n tree5 [directory_path]"
-  tree -L 5 ${@:-./}
-}'  # Display directory tree with depth 5
-alias tree6='() {
-  echo "Display directory tree with depth 6.\nUsage:\n tree6 [directory_path]"
-  tree -L 6 ${@:-./}
-}'  # Display directory tree with depth 6
+_directory_aliases_tree_depth() {
+  local depth="${1:-}"
+  [ $# -gt 0 ] && shift
+  case "$depth" in
+    -h|--help|"") echo "Usage: tree-depth <depth> [directory:.]"; return 0 ;;
+  esac
+  if ! [[ "$depth" =~ ^[1-9][0-9]*$ ]]; then
+    echo "Error: Depth must be a positive integer." >&2
+    return 1
+  fi
+  command tree -L "$depth" "$@"
+}
+
+alias tree-depth='_directory_aliases_tree_depth' # Directory tree with configurable depth
+alias tree1='_directory_aliases_tree_depth 1' # Directory tree at depth 1
+alias tree2='_directory_aliases_tree_depth 2' # Directory tree at depth 2
+alias tree3='_directory_aliases_tree_depth 3' # Directory tree at depth 3
+alias tree4='_directory_aliases_tree_depth 4' # Directory tree at depth 4
+alias tree5='_directory_aliases_tree_depth 5' # Directory tree at depth 5
+alias tree6='_directory_aliases_tree_depth 6' # Directory tree at depth 6
 
 # 监视目录变化
 alias watchsize='() {
@@ -257,12 +236,14 @@ alias dir-help='() {
   echo "  lsa               - List all files including hidden ones in single column"
   echo "  lsdir             - List only directories"
   echo "  lsfile            - List only files in the specified directory"
+  echo "  du-depth          - Directory size with configurable depth and optional --sort"
   echo "  du1               - Show size of first-level subdirectories"
   echo "  du2               - Show size of second-level subdirectories"
   echo "  du3               - Show size of third-level subdirectories"
   echo "  du_sorted         - Sort directories by size"
   echo "  du_sorted2        - Sort second-level directories by size"
   echo "  dutl              - Calculate total size of a directory"
+  echo "  tree-depth        - Directory tree with configurable depth"
   echo "  tree1             - Display directory tree with depth 1"
   echo "  tree2             - Display directory tree with depth 2"
   echo "  tree3             - Display directory tree with depth 3"

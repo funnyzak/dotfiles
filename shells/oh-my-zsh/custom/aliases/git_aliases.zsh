@@ -22,6 +22,10 @@ _git_check_repository() {
   return 0
 }
 
+_git_aliases_require_repository() {
+  _git_check_command && _git_check_repository
+}
+
 # Helper function to get current branch name
 _git_current_branch() {
   git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "main"
@@ -33,9 +37,7 @@ _git_current_branch() {
 
 # Add specified files to staging area
 alias gadd='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Adding files to staging area"
   git add "$@"
@@ -43,9 +45,7 @@ alias gadd='() {
 
 # Check repository status
 alias gst='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Checking Git status"
   git status
@@ -53,9 +53,7 @@ alias gst='() {
 
 # Commit changes
 alias gcmt='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Committing changes"
   git commit "$@"
@@ -63,9 +61,7 @@ alias gcmt='() {
 
 # Push to remote repository
 alias gpush='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Pushing changes to remote"
   git push "$@"
@@ -77,9 +73,7 @@ alias gpush='() {
 
 # Create and switch to new branch
 alias gbranch='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Create and switch to new branch.\nUsage:\n gbranch <branch_name>"
@@ -92,9 +86,7 @@ alias gbranch='() {
 
 # Create a branch with no history
 alias gorphan='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Create and switch to a new orphan branch.\nUsage:\n gorphan <branch_name>"
@@ -107,9 +99,7 @@ alias gorphan='() {
 
 # Switch to specified branch
 alias gco='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Switch to specified branch.\nUsage:\n gco <branch_name>"
@@ -122,9 +112,7 @@ alias gco='() {
 
 # List all branches
 alias gbranchl='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Listing all branches"
   git branch -a
@@ -132,9 +120,7 @@ alias gbranchl='() {
 
 # Switch to main branch
 alias gcomain='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Switching to main branch"
   git checkout main
@@ -142,9 +128,7 @@ alias gcomain='() {
 
 # Switch to dev branch
 alias gcodev='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Switching to dev branch"
   git checkout dev
@@ -155,9 +139,7 @@ alias gcodev='() {
 #===================================
 # Delete specified branch(es) locally and optionally from remotes
 alias grmbr='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo -e "Delete specified branch(es) locally and optionally from remotes.\nUsage:\n grmbr <branch_name> [branch_name2 ...] [-r] [-a]"
@@ -229,9 +211,7 @@ alias grmbr='() {
 
 # Delete all fully merged branches
 alias gclbr='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Clean merged branches locally and optionally from remotes.\nUsage:\n gclbr [-r] [-a]"
 
@@ -309,9 +289,7 @@ alias gclbr='() {
 
 # Push current or specified branch to remote
 alias gpushbr='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Push current or specified branch to remote.\nUsage:\n gpushbr [branch:current] [-r remote:origin]"
 
@@ -352,9 +330,7 @@ alias gpushbr='() {
 
 # Set current branch to track remote
 alias gtrack='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Set current branch to track remote.\nUsage:\n gtrack [-r remote:origin]"
 
@@ -386,9 +362,7 @@ alias gtrack='() {
 
 # Push all branches to remote
 alias gpushall='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Push all branches to remote.\nUsage:\n gpushall [-r remote:origin]"
 
@@ -418,9 +392,7 @@ alias gpushall='() {
 
 # Push all tags to remote
 alias gpushtags='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Push all tags to remote.\nUsage:\n gpushtags [-r remote:origin]"
 
@@ -450,9 +422,7 @@ alias gpushtags='() {
 
 # Force push all tags to remote
 alias gpushtagsf='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo -e "Force push all tags to remote.\nUsage:\n gpushtagsf [-r remote:origin]"
 
@@ -482,9 +452,7 @@ alias gpushtagsf='() {
 
 # Push current branch to all remotes
 alias gpushallr='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Pushing current branch to all remotes"
   current_branch=$(_git_current_branch)
@@ -506,9 +474,7 @@ alias gpushallr='() {
 
 # Pull updates from remote for current branch
 alias gpull='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Pull changes from remote.\nUsage:\n gpull [remote:origin]"
@@ -523,9 +489,7 @@ alias gpull='() {
 
 # Pull main branch
 alias gpullmain='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Pulling main branch from origin"
   git pull origin main
@@ -533,9 +497,7 @@ alias gpullmain='() {
 
 # Pull dev branch
 alias gpulldev='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Pulling dev branch from origin"
   git pull origin dev
@@ -547,9 +509,7 @@ alias gpulldev='() {
 
 # Merge specified branch into current branch
 alias gmerge='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Merge target branch into current branch.\nUsage:\n gmerge <target_branch>"
@@ -563,9 +523,7 @@ alias gmerge='() {
 
 # Merge specified branch into current branch and push
 alias gmergepush='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Merge target branch into current branch and push.\nUsage:\n gmergepush <target_branch>"
@@ -583,9 +541,7 @@ alias gmergepush='() {
 
 # Reset to remote main branch
 alias gresetmain='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Resetting to origin/main"
   git reset --hard origin/main
@@ -593,9 +549,7 @@ alias gresetmain='() {
 
 # Reset to remote dev branch
 alias gresetdev='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Resetting to origin/dev"
   git reset --hard origin/dev
@@ -603,9 +557,7 @@ alias gresetdev='() {
 
 # Reset current branch to specified commit
 alias gresetcom='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Reset current branch to specific commit.\nUsage:\n gresetcom <commit_id>"
@@ -619,9 +571,7 @@ alias gresetcom='() {
 
 # Reset current branch to commit and force push
 alias gresetpush='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Reset current branch to commit and force push.\nUsage:\n gresetpush <commit_id> [remote:origin]"
@@ -642,9 +592,7 @@ alias gresetpush='() {
 
 # Add all and commit
 alias gaddcmt='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   msg="${1:-chore:update}"
   echo "Adding and committing changes with message: ${msg}"
@@ -654,9 +602,7 @@ alias gaddcmt='() {
 
 # Add all, commit and push
 alias gaddcmtpu='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   msg="${1:-chore:update}"
   echo "Adding, committing and pushing changes with message: ${msg}"
@@ -667,9 +613,7 @@ alias gaddcmtpu='() {
 
 # Commit and push
 alias gcmtpush='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   msg="${1:-chore:update}"
   echo "Committing and pushing changes with message: ${msg}"
@@ -683,9 +627,7 @@ alias gcmtpush='() {
 
 # Rebase operation
 alias grebase='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Rebase current branch onto target branch.\nUsage:\n grebase <target_branch> [start_commit] [end_commit]"
@@ -703,9 +645,7 @@ alias grebase='() {
 
 # Rename current branch
 alias grename='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Rename current branch.\nUsage:\n grename <new_name>"
@@ -719,9 +659,7 @@ alias grename='() {
 
 # Rename and set remote tracking
 alias grenametrack='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Rename current branch and set remote tracking.\nUsage:\n grenametrack <new_name>"
@@ -742,9 +680,7 @@ alias grenametrack='() {
 
 # Set remote repository URL
 alias gsetremote='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Set remote origin URL.\nUsage:\n gsetremote <repo_url> [remote:origin]"
@@ -764,9 +700,7 @@ alias gsetremote='() {
 
 # Remove remote repository
 alias grmremote='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Removing remote origin"
   git remote rm origin
@@ -857,9 +791,7 @@ alias gclone='() {
 
 # Unstage all files
 alias gunstage='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Unstaging all staged changes"
   git restore --staged .
@@ -867,9 +799,7 @@ alias gunstage='() {
 
 # Restore working directory changes
 alias grestore='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Restore changes in working directory.\nUsage:\n grestore <file_path>"
@@ -886,9 +816,7 @@ alias grestore='() {
 
 # Create and push tag
 alias gtag='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo "Create Git tag.\nUsage:\n gtag <tag_name>"
@@ -902,9 +830,7 @@ alias gtag='() {
 
 # List all tags
 alias gltags='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Listing all Git tags"
   git tag -l | sort -V | xargs -n 1 -I {} echo {}
@@ -912,9 +838,7 @@ alias gltags='() {
 
 # Delete local and remote tag
 alias grmtag='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ $# -eq 0 ]; then
     echo -e "Remove Git tag locally and optionally from remote.\nUsage:\n grmtag <tag_name> [-r] [remote_name:origin]"
@@ -963,9 +887,7 @@ alias grmtag='() {
 }'
 
 alias grmalltags='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
     echo -e "Remove all Git tags locally and optionally from remote.\nUsage:\n grmalltags [-r] [remote_name:origin]"
@@ -1034,9 +956,7 @@ alias grmalltags='() {
 
 # Get latest commit hash
 alias ghash='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Getting latest commit hash"
   git rev-parse HEAD
@@ -1044,9 +964,7 @@ alias ghash='() {
 
 # Get latest commit date
 alias gdate='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Getting latest commit date"
   git log -1 --format=%cd
@@ -1054,9 +972,7 @@ alias gdate='() {
 
 # View log with graph
 alias glog='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Viewing Git log with graph"
   git log --oneline --decorate --graph "$@"
@@ -1068,9 +984,7 @@ alias glog='() {
 
 # Create archive of current repository
 alias garchive='() {
-  if ! _git_check_command || ! _git_check_repository; then
-    return 1
-  fi
+  _git_aliases_require_repository || return 1
 
   echo "Creating Git archive"
   current_branch=$(_git_current_branch)

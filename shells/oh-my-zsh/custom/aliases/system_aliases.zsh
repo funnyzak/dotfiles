@@ -49,54 +49,33 @@ alias watch-mem='() {
   watch -d -n "$interval" free -m
 }'  # Watch memory usage with regular updates
 
-# File hash calculations
-alias calc-md5='() {
-  echo "Calculate MD5 hash of file(s)."
-  echo -e "Usage:\n calc-md5 <file1> [file2] [...]"
-
-  if [ $# -eq 0 ]; then
-    _show_error_system_aliases "Error: No files specified"
-    return 1
+# File hash calculations share argument checks and platform selection.
+_system_aliases_hash() {
+  local algorithm="${1:-}"
+  [ $# -gt 0 ] && shift
+  if [ $# -eq 0 ] || [ "$algorithm" = "--help" ] || [ "${1:-}" = "--help" ]; then
+    echo "Usage: calc-hash <md5|sha1|sha256|sha512> <file> [...]"
+    [ "$algorithm" = "--help" ] || [ "${1:-}" = "--help" ]
+    return $?
   fi
+  case "$algorithm" in
+    md5)
+      if command -v md5sum >/dev/null 2>&1; then
+        command md5sum "$@"
+      else
+        command md5 "$@"
+      fi
+      ;;
+    sha1|sha256|sha512) command shasum -a "${algorithm#sha}" "$@" ;;
+    *) echo "Error: Unsupported hash algorithm: $algorithm" >&2; return 1 ;;
+  esac
+}
 
-  md5sum "$@"
-}'  # Calculate MD5 hash of files
-
-alias calc-sha1='() {
-  echo "Calculate SHA1 hash of file(s)."
-  echo -e "Usage:\n calc-sha1 <file1> [file2] [...]"
-
-  if [ $# -eq 0 ]; then
-    _show_error_system_aliases "Error: No files specified"
-    return 1
-  fi
-
-  shasum -a 1 "$@"
-}'  # Calculate SHA1 hash of files
-
-alias calc-sha256='() {
-  echo "Calculate SHA256 hash of file(s)."
-  echo -e "Usage:\n calc-sha256 <file1> [file2] [...]"
-
-  if [ $# -eq 0 ]; then
-    _show_error_system_aliases "Error: No files specified"
-    return 1
-  fi
-
-  shasum -a 256 "$@"
-}'  # Calculate SHA256 hash of files
-
-alias calc-sha512='() {
-  echo "Calculate SHA512 hash of file(s)."
-  echo -e "Usage:\n calc-sha512 <file1> [file2] [...]"
-
-  if [ $# -eq 0 ]; then
-    _show_error_system_aliases "Error: No files specified"
-    return 1
-  fi
-
-  shasum -a 512 "$@"
-}'  # Calculate SHA512 hash of files
+alias calc-hash='_system_aliases_hash' # Calculate a file hash using the chosen algorithm
+alias calc-md5='_system_aliases_hash md5' # Calculate MD5 hashes
+alias calc-sha1='_system_aliases_hash sha1' # Calculate SHA1 hashes
+alias calc-sha256='_system_aliases_hash sha256' # Calculate SHA256 hashes
+alias calc-sha512='_system_aliases_hash sha512' # Calculate SHA512 hashes
 
 # Random string generation helper function
 _generate_random_string_system_aliases() {

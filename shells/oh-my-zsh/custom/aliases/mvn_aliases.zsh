@@ -18,230 +18,95 @@ _mvn_error() {
   return 1
 }
 
+# Run one or more Maven goals in a project without changing the caller directory.
+_mvn_aliases_run() {
+  local mvn_dir="$1"
+  shift
+  _mvn_check_installed || return 1
+  if [ ! -f "$mvn_dir/pom.xml" ]; then
+    _mvn_error "No pom.xml found in directory: $mvn_dir"
+    return 1
+  fi
+  (cd -- "$mvn_dir" && mvn "$@")
+}
+
+_mvn_aliases_build() {
+  local action="${1:-}"
+  [ $# -eq 0 ] || shift
+  if [ -z "$action" ] || [ "$action" = "--help" ] || [ "$action" = "-h" ] || [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-build <clean|compile|package|install|deploy|verify|clean-install|clean-package> [directory:.] [skip_tests:false]"
+    return 0
+  fi
+  local mvn_dir="${1:-.}"
+  local -a goals
+  case "$action" in
+    clean|compile|package|install|deploy|verify) goals=("$action") ;;
+    clean-install|clean-package) goals=(clean "${action#clean-}") ;;
+    *) _mvn_error "Unknown build action: $action"; return 1 ;;
+  esac
+  [ "${2:-false}" != "true" ] || goals+=(-DskipTests)
+  _mvn_aliases_run "$mvn_dir" "${goals[@]}"
+}
+
+alias mvn-build='_mvn_aliases_build' # Run a Maven lifecycle action
+
 # Basic Build Commands
 # -------------------
 
-alias mvn-clean='() {
-  echo "Clean the Maven project."
-  echo "Usage: mvn-clean [directory_path:.]"
+_mvn_aliases_mvn_clean() {
+  _mvn_aliases_build clean "$@"
+}
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
+alias mvn-clean='_mvn_aliases_mvn_clean' # Clean the Maven project
 
-  # Set directory path
-  local mvn_dir="${1:-.}"
+_mvn_aliases_mvn_compile() {
+  _mvn_aliases_build compile "$@"
+}
 
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
+alias mvn-compile='_mvn_aliases_mvn_compile' # Compile the Maven project
 
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
+_mvn_aliases_mvn_package() {
+  _mvn_aliases_build package "$@"
+}
 
-  echo "Cleaning Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn clean)
-}' # Clean the Maven project
+alias mvn-package='_mvn_aliases_mvn_package' # Package the Maven project
 
-alias mvn-compile='() {
-  echo "Compile the Maven project."
-  echo "Usage: mvn-compile [directory_path:.]"
+_mvn_aliases_mvn_install() {
+  _mvn_aliases_build install "$@"
+}
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
+alias mvn-install='_mvn_aliases_mvn_install' # Install the Maven project to local repository
 
-  # Set directory path
-  local mvn_dir="${1:-.}"
+_mvn_aliases_mvn_deploy() {
+  _mvn_aliases_build deploy "$@"
+}
 
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Compiling Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn compile)
-}' # Compile the Maven project
-
-alias mvn-package='() {
-  echo "Package the Maven project."
-  echo "Usage: mvn-package [directory_path:.] [skip_tests:false]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-  local skip_tests="${2:-false}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Packaging Maven project in $mvn_dir..."
-  if [ "$skip_tests" = "true" ]; then
-    echo "Skipping tests..."
-    (cd "$mvn_dir" && mvn package -DskipTests)
-  else
-    (cd "$mvn_dir" && mvn package)
-  fi
-}' # Package the Maven project
-
-alias mvn-install='() {
-  echo "Install the Maven project to local repository."
-  echo "Usage: mvn-install [directory_path:.] [skip_tests:false]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-  local skip_tests="${2:-false}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Installing Maven project in $mvn_dir to local repository..."
-  if [ "$skip_tests" = "true" ]; then
-    echo "Skipping tests..."
-    (cd "$mvn_dir" && mvn install -DskipTests)
-  else
-    (cd "$mvn_dir" && mvn install)
-  fi
-}' # Install the Maven project to local repository
-
-alias mvn-deploy='() {
-  echo "Deploy the Maven project to remote repository."
-  echo "Usage: mvn-deploy [directory_path:.] [skip_tests:false]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-  local skip_tests="${2:-false}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Deploying Maven project in $mvn_dir to remote repository..."
-  if [ "$skip_tests" = "true" ]; then
-    echo "Skipping tests..."
-    (cd "$mvn_dir" && mvn deploy -DskipTests)
-  else
-    (cd "$mvn_dir" && mvn deploy)
-  fi
-}' # Deploy the Maven project to remote repository
+alias mvn-deploy='_mvn_aliases_mvn_deploy' # Deploy the Maven project to remote repository
 
 # Lifecycle Commands
 # -----------------
 
-alias mvn-clean-install='() {
-  echo "Clean and install the Maven project."
-  echo "Usage: mvn-clean-install [directory_path:.] [skip_tests:false]"
+_mvn_aliases_mvn_clean_install() {
+  _mvn_aliases_build clean-install "$@"
+}
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
+alias mvn-clean-install='_mvn_aliases_mvn_clean_install' # Clean and install the Maven project
 
-  # Set directory path
-  local mvn_dir="${1:-.}"
-  local skip_tests="${2:-false}"
+_mvn_aliases_mvn_clean_package() {
+  _mvn_aliases_build clean-package "$@"
+}
 
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Clean and installing Maven project in $mvn_dir..."
-  if [ "$skip_tests" = "true" ]; then
-    echo "Skipping tests..."
-    (cd "$mvn_dir" && mvn clean install -DskipTests)
-  else
-    (cd "$mvn_dir" && mvn clean install)
-  fi
-}' # Clean and install the Maven project
-
-alias mvn-clean-package='() {
-  echo "Clean and package the Maven project."
-  echo "Usage: mvn-clean-package [directory_path:.] [skip_tests:false]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-  local skip_tests="${2:-false}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Clean and packaging Maven project in $mvn_dir..."
-  if [ "$skip_tests" = "true" ]; then
-    echo "Skipping tests..."
-    (cd "$mvn_dir" && mvn clean package -DskipTests)
-  else
-    (cd "$mvn_dir" && mvn clean package)
-  fi
-}' # Clean and package the Maven project
+alias mvn-clean-package='_mvn_aliases_mvn_clean_package' # Clean and package the Maven project
 
 # Test Commands
 # ------------
 
-alias mvn-test='() {
-  echo "Run tests for the Maven project."
-  echo "Usage: mvn-test [directory_path:.] [test_name]"
+_mvn_aliases_mvn_test() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Run tests for the Maven project."
+    echo "Usage: mvn-test [directory_path:.] [test_name]"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
@@ -269,147 +134,68 @@ alias mvn-test='() {
   else
     (cd "$mvn_dir" && mvn test)
   fi
-}' # Run tests for the Maven project
+}
 
-alias mvn-verify='() {
-  echo "Verify the Maven project."
-  echo "Usage: mvn-verify [directory_path:.]"
+alias mvn-test='_mvn_aliases_mvn_test' # Run tests for the Maven project
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
+_mvn_aliases_mvn_verify() {
+  _mvn_aliases_build verify "$@"
+}
 
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Verifying Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn verify)
-}' # Verify the Maven project
+alias mvn-verify='_mvn_aliases_mvn_verify' # Verify the Maven project
 
 # Dependency Commands
 # -----------------
 
-alias mvn-deps='() {
-  echo "List dependencies of the Maven project."
-  echo "Usage: mvn-deps [directory_path:.]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
+_mvn_aliases_mvn_deps() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-deps [directory:.]"
+    return 0
   fi
+  _mvn_aliases_run "${1:-.}" dependency:tree
+}
 
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
+alias mvn-deps='_mvn_aliases_mvn_deps' # List dependencies of the Maven project
+
+_mvn_aliases_mvn_deps_analyze() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-deps-analyze [directory:.]"
+    return 0
   fi
+  _mvn_aliases_run "${1:-.}" dependency:analyze
+}
 
-  echo "Listing dependencies for Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn dependency:tree)
-}' # List dependencies of the Maven project
+alias mvn-deps-analyze='_mvn_aliases_mvn_deps_analyze' # Analyze dependencies of the Maven project
 
-alias mvn-deps-analyze='() {
-  echo "Analyze dependencies of the Maven project."
-  echo "Usage: mvn-deps-analyze [directory_path:.]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
+_mvn_aliases_mvn_deps_resolve() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-deps-resolve [directory:.]"
+    return 0
   fi
+  _mvn_aliases_run "${1:-.}" dependency:resolve
+}
 
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
+alias mvn-deps-resolve='_mvn_aliases_mvn_deps_resolve' # Resolve dependencies of the Maven project
+
+_mvn_aliases_mvn_deps_purge() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-deps-purge [directory:.]"
+    return 0
   fi
+  _mvn_aliases_run "${1:-.}" dependency:purge-local-repository
+}
 
-  echo "Analyzing dependencies for Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn dependency:analyze)
-}' # Analyze dependencies of the Maven project
-
-alias mvn-deps-resolve='() {
-  echo "Resolve dependencies of the Maven project."
-  echo "Usage: mvn-deps-resolve [directory_path:.]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Resolving dependencies for Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn dependency:resolve)
-}' # Resolve dependencies of the Maven project
-
-alias mvn-deps-purge='() {
-  echo "Purge local repository from dependencies of the Maven project."
-  echo "Usage: mvn-deps-purge [directory_path:.]"
-
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
-  fi
-
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
-  fi
-
-  echo "Purging local repository from dependencies for Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn dependency:purge-local-repository)
-}' # Purge local repository from dependencies of the Maven project
+alias mvn-deps-purge='_mvn_aliases_mvn_deps_purge' # Purge local repository from dependencies of the Maven project
 
 # Project Commands
 # --------------
 
-alias mvn-create='() {
-  echo "Create a new Maven project."
-  echo "Usage: mvn-create <group_id> <artifact_id> [version:1.0-SNAPSHOT] [template:maven-archetype-quickstart]"
+_mvn_aliases_mvn_create() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Create a new Maven project."
+    echo "Usage: mvn-create <group_id> <artifact_id> [version:1.0-SNAPSHOT] [template:maven-archetype-quickstart]"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
@@ -444,113 +230,94 @@ alias mvn-create='() {
     _mvn_error "Failed to create Maven project."
     return 1
   fi
-}' # Create a new Maven project
+}
 
-alias mvn-create-web='() {
-  echo "Create a new Maven web project."
-  echo "Usage: mvn-create-web <group_id> <artifact_id> [version:1.0-SNAPSHOT]"
+alias mvn-create='_mvn_aliases_mvn_create' # Create a new Maven project
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Verify parameters
+_mvn_aliases_mvn_create_web() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-create-web <group_id> <artifact_id> [version:1.0-SNAPSHOT]"
+    return 0
+  fi
   if [ $# -lt 2 ]; then
-    _mvn_error "Insufficient parameters. Please provide group_id and artifact_id."
+    _mvn_error "Please provide group_id and artifact_id."
     return 1
   fi
+  _mvn_aliases_mvn_create "$1" "$2" "${3:-1.0-SNAPSHOT}" maven-archetype-webapp
+}
 
-  local group_id="$1"
-  local artifact_id="$2"
-  local version="${3:-1.0-SNAPSHOT}"
-
-  echo "Creating new Maven web project..."
-  echo "Group ID: $group_id"
-  echo "Artifact ID: $artifact_id"
-  echo "Version: $version"
-
-  mvn archetype:generate \
-    -DgroupId="$group_id" \
-    -DartifactId="$artifact_id" \
-    -Dversion="$version" \
-    -DarchetypeArtifactId="maven-archetype-webapp" \
-    -DinteractiveMode=false
-
-  if [ $? -eq 0 ]; then
-    echo "Maven web project created successfully: $artifact_id"
-  else
-    _mvn_error "Failed to create Maven web project."
-    return 1
-  fi
-}' # Create a new Maven web project
+alias mvn-create-web='_mvn_aliases_mvn_create_web' # Create a new Maven web project
 
 # Utility Commands
 # --------------
 
-alias mvn-version='() {
-  echo "Display Maven version."
-  echo "Usage: mvn-version"
+_mvn_aliases_mvn_version() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Display Maven version."
+    echo "Usage: mvn-version"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
 
   echo "Maven version:"
   mvn --version
-}' # Display Maven version
+}
 
-alias mvn-effective-pom='() {
-  echo "Display effective POM for the Maven project."
-  echo "Usage: mvn-effective-pom [directory_path:.]"
+alias mvn-version='_mvn_aliases_mvn_version' # Display Maven version
 
-  # Check if Maven is installed
-  _mvn_check_installed || return 1
-
-  # Set directory path
-  local mvn_dir="${1:-.}"
-
-  # Check if directory exists
-  if [ ! -d "$mvn_dir" ]; then
-    _mvn_error "Directory does not exist: $mvn_dir"
-    return 1
+_mvn_aliases_mvn_effective_pom() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: mvn-effective-pom [directory:.]"
+    return 0
   fi
+  _mvn_aliases_run "${1:-.}" help:effective-pom
+}
 
-  # Check if pom.xml exists
-  if [ ! -f "$mvn_dir/pom.xml" ]; then
-    _mvn_error "No pom.xml found in directory: $mvn_dir"
-    return 1
+alias mvn-effective-pom='_mvn_aliases_mvn_effective_pom' # Display effective POM for the Maven project
+
+_mvn_aliases_mvn_effective_settings() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Display effective settings for Maven."
+    echo "Usage: mvn-effective-settings"
+    return 0
   fi
-
-  echo "Displaying effective POM for Maven project in $mvn_dir..."
-  (cd "$mvn_dir" && mvn help:effective-pom)
-}' # Display effective POM for the Maven project
-
-alias mvn-effective-settings='() {
-  echo "Display effective settings for Maven."
-  echo "Usage: mvn-effective-settings"
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
 
   echo "Displaying effective settings for Maven..."
   mvn help:effective-settings
-}' # Display effective settings for Maven
+}
 
-alias mvn-clear-cache='() {
-  echo "Clear Maven local repository cache."
-  echo "Usage: mvn-clear-cache"
+alias mvn-effective-settings='_mvn_aliases_mvn_effective_settings' # Display effective settings for Maven
+
+_mvn_aliases_mvn_clear_cache() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Clear Maven local repository cache."
+    echo "Usage: mvn-clear-cache"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
 
   echo "Clearing Maven local repository cache..."
   mvn dependency:purge-local-repository
-}' # Clear Maven local repository cache
+}
+
+alias mvn-clear-cache='_mvn_aliases_mvn_clear_cache' # Clear Maven local repository cache
 
 # Spring Boot Commands
 # ------------------
 
-alias mvn-spring-run='() {
-  echo "Run Spring Boot application."
-  echo "Usage: mvn-spring-run [directory_path:.] [profile:default]"
+_mvn_aliases_mvn_spring_run() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Run Spring Boot application."
+    echo "Usage: mvn-spring-run [directory_path:.] [profile:default]"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
@@ -578,11 +345,16 @@ alias mvn-spring-run='() {
   else
     (cd "$mvn_dir" && mvn spring-boot:run)
   fi
-}' # Run Spring Boot application
+}
 
-alias mvn-spring-package='() {
-  echo "Package Spring Boot application as executable jar."
-  echo "Usage: mvn-spring-package [directory_path:.] [skip_tests:false]"
+alias mvn-spring-run='_mvn_aliases_mvn_spring_run' # Run Spring Boot application
+
+_mvn_aliases_mvn_spring_package() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Package Spring Boot application as executable jar."
+    echo "Usage: mvn-spring-package [directory_path:.] [skip_tests:false]"
+    return 0
+  fi
 
   # Check if Maven is installed
   _mvn_check_installed || return 1
@@ -610,15 +382,18 @@ alias mvn-spring-package='() {
   else
     (cd "$mvn_dir" && mvn clean package spring-boot:repackage)
   fi
-}' # Package Spring Boot application as executable jar
+}
+
+alias mvn-spring-package='_mvn_aliases_mvn_spring_package' # Package Spring Boot application as executable jar
 
 # Help Command
 # -----------
 
-alias mvn-help='() {
+_mvn_aliases_mvn_help() {
   echo "Maven aliases help guide"
   echo "---------------------"
   echo ""
+  echo "  mvn-build          - Run a lifecycle action with shared project validation"
   echo "Basic Build Commands:"
   echo "  mvn-clean            - Clean the Maven project"
   echo "  mvn-compile          - Compile the Maven project"
@@ -654,5 +429,7 @@ alias mvn-help='() {
   echo "  mvn-spring-run       - Run Spring Boot application"
   echo "  mvn-spring-package   - Package Spring Boot application as executable jar"
   echo ""
-  echo "For more detailed help on each command, run the command without parameters."
-}' # Display help information for all Maven aliases
+  echo "For detailed help on each command, run it with --help."
+}
+
+alias mvn-help='_mvn_aliases_mvn_help' # Display help information for all Maven aliases

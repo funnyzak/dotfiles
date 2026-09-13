@@ -1877,65 +1877,49 @@ alias img-optimize-batch='_image_aliases_cmd_img_optimize_batch' # Batch optimiz
 # New Image Information Functions
 # --------------------------------
 
-_image_aliases_cmd_img_info() {
-  echo "Display basic information about image files."
-  echo "Usage: img-info <image_file> [more_files...]"
-
-  if [ $# -eq 0 ]; then
+_image_aliases_inspect() {
+  local mode="$1"
+  shift
+  if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    echo "Usage: img-$mode <image_file> [more_files...]"
     return 0
   fi
 
-  _image_aliases_check_imagemagick || return 1
-  local magick_cmd=$(_image_aliases_magick_cmd)
-
-  local result_status=0
-  for img in "$@"; do
-    _image_aliases_validate_file "$img" || { result_status=1; continue; }
-
-    echo "====== $img ======"
-    if ! $magick_cmd identify -verbose "$img" | grep -E "(Image:|Geometry:|Resolution:|Filesize:|Format:|Depth:)"; then
-      echo "Error: Failed to get image info for $img" >&2
-      result_status=1
-    fi
-    echo ""
-  done
-
-  return $result_status
-}
-
-alias img-info='_image_aliases_cmd_img_info' # Display basic information about image files
-
-_image_aliases_cmd_img_metadata() {
-  echo "Extract EXIF metadata from image files."
-  echo "Usage: img-metadata <image_file> [more_files...]"
-
-  if [ $# -eq 0 ]; then
-    return 0
+  local inspect_command=()
+  if [ "$mode" = metadata ]; then
+    inspect_command=(exiftool)
+  elif command -v magick > /dev/null 2>&1; then
+    inspect_command=(magick identify -verbose)
+  else
+    inspect_command=(identify -verbose)
   fi
 
-  if ! command -v exiftool &> /dev/null; then
-    echo "Error: exiftool is not installed. Please install it first." >&2
-    echo "  macOS: brew install exiftool" >&2
-    echo "  Linux: sudo apt-get install libimage-exiftool-perl" >&2
-    return 1
-  fi
-
-  local result_status=0
+  local img details command_code result_code=0
   for img in "$@"; do
-    _image_aliases_validate_file "$img" || { result_status=1; continue; }
-
-    echo "====== $img ======"
-    if ! exiftool "$img"; then
-      echo "Error: Failed to extract metadata from $img" >&2
-      result_status=1
+    if ! _image_aliases_validate_file "$img"; then
+      [ "$result_code" -ne 0 ] || result_code=1
+      continue
     fi
-    echo ""
+    printf '====== %s ======\n' "$img"
+    if [ "$mode" = metadata ]; then
+      if "${inspect_command[@]}" "$img"; then
+        command_code=0
+      else
+        command_code=$?
+      fi
+    elif details=$("${inspect_command[@]}" "$img"); then
+      printf '%s\n' "$details" | grep -E '(Image:|Geometry:|Resolution:|Filesize:|Format:|Depth:)'
+      command_code=$?
+    else
+      command_code=$?
+    fi
+    [ "$result_code" -ne 0 ] || result_code=$command_code
   done
-
-  return $result_status
+  return "$result_code"
 }
 
-alias img-metadata='_image_aliases_cmd_img_metadata' # Extract EXIF metadata from image files
+alias img-info='_image_aliases_inspect info' # Display basic information about image files
+alias img-metadata='_image_aliases_inspect metadata' # Extract EXIF metadata from image files
 
 # --------------------------------
 # Image Cropping Functions
@@ -2031,78 +2015,47 @@ alias img-compress-dir='_image_aliases_cmd_img_compress_dir' # Batch compress al
 # Image Joining Functions
 # --------------------------------
 
-_image_aliases_cmd_img_join_horizontal() {
-  echo "Join multiple images horizontally."
-  echo "Usage: img-join-horizontal <output_file> <image1> <image2> [more_images...]"
-
-  if [ $# -lt 3 ]; then
+_image_aliases_cmd_img_join() {
+  local direction="${1:-}"
+  if [ $# -eq 0 ] || [ "$direction" = "-h" ] || [ "$direction" = "--help" ]; then
+    echo "Usage: img-join <horizontal|vertical> <output_file> <image1> <image2> [more_images...]"
     return 0
   fi
+  shift
+  if [ $# -lt 3 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
+    echo "Usage: img-join-$direction <output_file> <image1> <image2> [more_images...]"
+    [ "$1" = "-h" ] || [ "$1" = "--help" ]
+    return $?
+  fi
 
+  local append_flag
+  case "$direction" in
+    horizontal) append_flag="+append" ;;
+    vertical) append_flag="-append" ;;
+    *) echo "Error: Expected horizontal or vertical." >&2; return 1 ;;
+  esac
   _image_aliases_check_imagemagick || return 1
   local magick_cmd=$(_image_aliases_magick_cmd)
-
   local output_file="$1"
   shift
 
-  local images=()
-  local result_status=0
-
-  for img in "$@"; do
-    _image_aliases_validate_file "$img" || { result_status=1; continue; }
-    images+=("$img")
+  local image_file
+  for image_file in "$@"; do
+    _image_aliases_validate_file "$image_file" || return 1
   done
-
-  if [ ${#images[@]} -lt 2 ]; then
-    echo "Error: At least 2 valid images are required for joining." >&2
-    return 1
-  fi
-
-  if $magick_cmd "${images[@]}" +append "$output_file"; then
-    echo "Images joined horizontally, saved to $output_file"
-  else
-    echo "Error: Failed to join images horizontally." >&2
-    return 1
-  fi
+  "$magick_cmd" "$@" "$append_flag" "$output_file" || return 1
+  echo "Images joined $direction, saved to $output_file"
 }
+alias img-join='_image_aliases_cmd_img_join' # Join images horizontally or vertically
 
+_image_aliases_cmd_img_join_horizontal() {
+  _image_aliases_cmd_img_join horizontal "$@"
+}
 alias img-join-horizontal='_image_aliases_cmd_img_join_horizontal' # Join multiple images horizontally
 
 _image_aliases_cmd_img_join_vertical() {
-  echo "Join multiple images vertically."
-  echo "Usage: img-join-vertical <output_file> <image1> <image2> [more_images...]"
-
-  if [ $# -lt 3 ]; then
-    return 0
-  fi
-
-  _image_aliases_check_imagemagick || return 1
-  local magick_cmd=$(_image_aliases_magick_cmd)
-
-  local output_file="$1"
-  shift
-
-  local images=()
-  local result_status=0
-
-  for img in "$@"; do
-    _image_aliases_validate_file "$img" || { result_status=1; continue; }
-    images+=("$img")
-  done
-
-  if [ ${#images[@]} -lt 2 ]; then
-    echo "Error: At least 2 valid images are required for joining." >&2
-    return 1
-  fi
-
-  if $magick_cmd "${images[@]}" -append "$output_file"; then
-    echo "Images joined vertically, saved to $output_file"
-  else
-    echo "Error: Failed to join images vertically." >&2
-    return 1
-  fi
+  _image_aliases_cmd_img_join vertical "$@"
 }
-
 alias img-join-vertical='_image_aliases_cmd_img_join_vertical' # Join multiple images vertically
 
 # --------------------------------
@@ -2591,6 +2544,7 @@ _image_aliases_cmd_image_help() {
   echo "  img-compress-dir     - Compatibility wrapper for recursive directory compression"
   echo
   echo "Image Joining:"
+  echo "  img-join             - Join images in horizontal or vertical mode"
   echo "  img-join-horizontal  - Join multiple images horizontally"
   echo "  img-join-vertical    - Join multiple images vertically"
   echo

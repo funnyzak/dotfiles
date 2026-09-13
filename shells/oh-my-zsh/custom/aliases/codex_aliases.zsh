@@ -1,18 +1,8 @@
-# Description: Codex aliases
+# Description: Codex command shortcuts.
 
-_check_command_codex_aliases() {
-  if ! command -v $1 &> /dev/null; then
-    return 1
-  fi
-  return 0
+_codex_aliases_help() {
+  echo "Usage: codex-free [args...] - Codex bypass approval and sandbox"
 }
 
-alias codex-free='() {
-  codex --dangerously-bypass-approvals-and-sandbox $@
-}'
-
-alias codex-help='() {
-  echo "Codex"
-  echo "Usage:"
-  echo "  codex-free - Codex bypass permission"
-}'
+alias codex-free='codex --dangerously-bypass-approvals-and-sandbox' # Run Codex with approval and sandbox bypass
+alias codex-help='_codex_aliases_help' # Display shortcuts

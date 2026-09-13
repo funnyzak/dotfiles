@@ -314,8 +314,10 @@ _archive_extract_tar_archive_aliases() {
   tar "${tar_args[@]}"
 }
 
-_archive_zip_dir_archive_aliases() {
-  local source_dir=""
+_archive_zip_source_archive_aliases() {
+  local source_kind="$1"
+  shift
+  local source_path=""
   local output_name=""
   local password=""
   local use_timestamp="0"
@@ -335,20 +337,20 @@ _archive_zip_dir_archive_aliases() {
         shift
         ;;
       -h|--help)
-        echo -e "Compress a directory to ZIP.\nUsage:\n zip-utils dir <directory_path> [output_name] [-p password] [-t]"
+        echo -e "Compress a $source_kind to ZIP.\nUsage:\n zip-utils $source_kind <source_path> [output_name] [-p password] [-t]"
         return 0
         ;;
       -*)
-        _archive_error_archive_aliases "Unknown option \"$1\" for zip-utils dir."
+        _archive_error_archive_aliases "Unknown option \"$1\" for zip-utils $source_kind."
         return 1
         ;;
       *)
-        if [ -z "$source_dir" ]; then
-          source_dir="$1"
+        if [ -z "$source_path" ]; then
+          source_path="$1"
         elif [ -z "$output_name" ]; then
           output_name="$1"
         else
-          _archive_error_archive_aliases "Too many arguments for zip-utils dir."
+          _archive_error_archive_aliases "Too many arguments for zip-utils $source_kind."
           return 1
         fi
         shift
@@ -356,116 +358,56 @@ _archive_zip_dir_archive_aliases() {
     esac
   done
 
-  if [ -z "$source_dir" ]; then
-    echo -e "Compress a directory to ZIP.\nUsage:\n zip-utils dir <directory_path> [output_name] [-p password] [-t]"
+  if [ -z "$source_path" ]; then
+    echo -e "Compress a $source_kind to ZIP.\nUsage:\n zip-utils $source_kind <source_path> [output_name] [-p password] [-t]"
     return 1
   fi
 
-  _archive_validate_dir_archive_aliases "$source_dir" "Directory" || return 1
+  if [ "$source_kind" = "dir" ]; then
+    _archive_validate_dir_archive_aliases "$source_path" "Directory" || return 1
+  else
+    _archive_validate_file_archive_aliases "$source_path" "File" || return 1
+  fi
   _archive_require_command_archive_aliases "zip" || return 1
 
   local timestamp_suffix=""
   timestamp_suffix="$(_archive_timestamp_suffix_archive_aliases "$use_timestamp")"
 
   local source_parent=""
-  source_parent="$(cd "$(dirname "$source_dir")" && pwd)"
+  source_parent="$(cd "$(dirname "$source_path")" && pwd)"
   local source_name=""
-  source_name="$(basename "$source_dir")"
+  source_name="$(basename "$source_path")"
 
   if [ -z "$output_name" ]; then
     output_name="${source_name}${timestamp_suffix}.zip"
   fi
 
   local archive_output=""
-  archive_output="$(_archive_output_in_cwd_archive_aliases "$output_name")"
+  # Preserve directory outputs in cwd and file outputs next to the source.
+  if [ "$source_kind" = "dir" ]; then
+    archive_output="$(_archive_output_in_cwd_archive_aliases "$output_name")"
+  else
+    archive_output="$(_archive_output_in_base_dir_archive_aliases "$source_parent" "$output_name")"
+  fi
 
-  echo "Creating ZIP archive \"$archive_output\" from directory \"$source_dir\""
+  echo "Creating ZIP archive \"$archive_output\" from $source_kind \"$source_path\""
   if ! (
     cd "$source_parent" || exit 1
     _archive_run_zip_archive_aliases "$archive_output" "$password" "$source_name"
   ); then
-    _archive_error_archive_aliases "Failed to create ZIP archive from \"$source_dir\"."
+    _archive_error_archive_aliases "Failed to create ZIP archive from \"$source_path\"."
     return 1
   fi
 
   echo "Saved to $archive_output"
 }
 
+_archive_zip_dir_archive_aliases() {
+  _archive_zip_source_archive_aliases dir "$@"
+}
+
 _archive_zip_file_archive_aliases() {
-  local source_file=""
-  local output_name=""
-  local password=""
-  local use_timestamp="0"
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      -p|--password)
-        if [ $# -lt 2 ]; then
-          _archive_error_archive_aliases "Missing value for option \"$1\"."
-          return 1
-        fi
-        password="$2"
-        shift 2
-        ;;
-      -t|--timestamp)
-        use_timestamp="1"
-        shift
-        ;;
-      -h|--help)
-        echo -e "Compress a file to ZIP.\nUsage:\n zip-utils file <file_path> [output_name] [-p password] [-t]"
-        return 0
-        ;;
-      -*)
-        _archive_error_archive_aliases "Unknown option \"$1\" for zip-utils file."
-        return 1
-        ;;
-      *)
-        if [ -z "$source_file" ]; then
-          source_file="$1"
-        elif [ -z "$output_name" ]; then
-          output_name="$1"
-        else
-          _archive_error_archive_aliases "Too many arguments for zip-utils file."
-          return 1
-        fi
-        shift
-        ;;
-    esac
-  done
-
-  if [ -z "$source_file" ]; then
-    echo -e "Compress a file to ZIP.\nUsage:\n zip-utils file <file_path> [output_name] [-p password] [-t]"
-    return 1
-  fi
-
-  _archive_validate_file_archive_aliases "$source_file" "File" || return 1
-  _archive_require_command_archive_aliases "zip" || return 1
-
-  local timestamp_suffix=""
-  timestamp_suffix="$(_archive_timestamp_suffix_archive_aliases "$use_timestamp")"
-
-  local source_parent=""
-  source_parent="$(cd "$(dirname "$source_file")" && pwd)"
-  local source_name=""
-  source_name="$(basename "$source_file")"
-
-  if [ -z "$output_name" ]; then
-    output_name="${source_name}${timestamp_suffix}.zip"
-  fi
-
-  local archive_output=""
-  archive_output="$(_archive_output_in_base_dir_archive_aliases "$source_parent" "$output_name")"
-
-  echo "Creating ZIP archive \"$archive_output\" from file \"$source_file\""
-  if ! (
-    cd "$source_parent" || exit 1
-    _archive_run_zip_archive_aliases "$archive_output" "$password" "$source_name"
-  ); then
-    _archive_error_archive_aliases "Failed to create ZIP archive from \"$source_file\"."
-    return 1
-  fi
-
-  echo "Saved to $archive_output"
+  _archive_zip_source_archive_aliases file "$@"
 }
 
 _archive_zip_cur_archive_aliases() {
@@ -1007,8 +949,10 @@ _archive_unzip_each_archive_aliases() {
   fi
 }
 
-_archive_tar_dir_archive_aliases() {
-  local source_dir=""
+_archive_tar_source_archive_aliases() {
+  local source_kind="$1"
+  shift
+  local source_path=""
   local output_name=""
   local format_name="gz"
   local use_timestamp="0"
@@ -1028,20 +972,20 @@ _archive_tar_dir_archive_aliases() {
         shift
         ;;
       -h|--help)
-        echo -e "Compress a directory to TAR.\nUsage:\n tar-utils dir <directory_path> [output_name] [-f format] [-t]"
+        echo -e "Compress a $source_kind to TAR.\nUsage:\n tar-utils $source_kind <source_path> [output_name] [-f format] [-t]"
         return 0
         ;;
       -*)
-        _archive_error_archive_aliases "Unknown option \"$1\" for tar-utils dir."
+        _archive_error_archive_aliases "Unknown option \"$1\" for tar-utils $source_kind."
         return 1
         ;;
       *)
-        if [ -z "$source_dir" ]; then
-          source_dir="$1"
+        if [ -z "$source_path" ]; then
+          source_path="$1"
         elif [ -z "$output_name" ]; then
           output_name="$1"
         else
-          _archive_error_archive_aliases "Too many arguments for tar-utils dir."
+          _archive_error_archive_aliases "Too many arguments for tar-utils $source_kind."
           return 1
         fi
         shift
@@ -1049,12 +993,16 @@ _archive_tar_dir_archive_aliases() {
     esac
   done
 
-  if [ -z "$source_dir" ]; then
-    echo -e "Compress a directory to TAR.\nUsage:\n tar-utils dir <directory_path> [output_name] [-f format] [-t]"
+  if [ -z "$source_path" ]; then
+    echo -e "Compress a $source_kind to TAR.\nUsage:\n tar-utils $source_kind <source_path> [output_name] [-f format] [-t]"
     return 1
   fi
 
-  _archive_validate_dir_archive_aliases "$source_dir" "Directory" || return 1
+  if [ "$source_kind" = "dir" ]; then
+    _archive_validate_dir_archive_aliases "$source_path" "Directory" || return 1
+  else
+    _archive_validate_file_archive_aliases "$source_path" "File" || return 1
+  fi
   _archive_require_command_archive_aliases "tar" || return 1
 
   local tar_flag=""
@@ -1069,106 +1017,37 @@ _archive_tar_dir_archive_aliases() {
   timestamp_suffix="$(_archive_timestamp_suffix_archive_aliases "$use_timestamp")"
 
   local source_parent=""
-  source_parent="$(cd "$(dirname "$source_dir")" && pwd)"
+  source_parent="$(cd "$(dirname "$source_path")" && pwd)"
   local source_name=""
-  source_name="$(basename "$source_dir")"
+  source_name="$(basename "$source_path")"
 
   if [ -z "$output_name" ]; then
     output_name="${source_name}${timestamp_suffix}.${file_extension}"
   fi
 
   local archive_output=""
-  archive_output="$(_archive_output_in_cwd_archive_aliases "$output_name")"
+  # Preserve directory outputs in cwd and file outputs next to the source.
+  if [ "$source_kind" = "dir" ]; then
+    archive_output="$(_archive_output_in_cwd_archive_aliases "$output_name")"
+  else
+    archive_output="$(_archive_output_in_base_dir_archive_aliases "$source_parent" "$output_name")"
+  fi
 
-  echo "Creating TAR archive \"$archive_output\" from directory \"$source_dir\""
+  echo "Creating TAR archive \"$archive_output\" from $source_kind \"$source_path\""
   if ! _archive_run_tar_archive_aliases "$tar_flag" "$archive_output" -C "$source_parent" "$source_name"; then
-    _archive_error_archive_aliases "Failed to create TAR archive from \"$source_dir\"."
+    _archive_error_archive_aliases "Failed to create TAR archive from \"$source_path\"."
     return 1
   fi
 
   echo "Saved to $archive_output"
 }
 
+_archive_tar_dir_archive_aliases() {
+  _archive_tar_source_archive_aliases dir "$@"
+}
+
 _archive_tar_file_archive_aliases() {
-  local source_file=""
-  local output_name=""
-  local format_name="gz"
-  local use_timestamp="0"
-
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      -f|--format)
-        if [ $# -lt 2 ]; then
-          _archive_error_archive_aliases "Missing value for option \"$1\"."
-          return 1
-        fi
-        format_name="$2"
-        shift 2
-        ;;
-      -t|--timestamp)
-        use_timestamp="1"
-        shift
-        ;;
-      -h|--help)
-        echo -e "Compress a file to TAR.\nUsage:\n tar-utils file <file_path> [output_name] [-f format] [-t]"
-        return 0
-        ;;
-      -*)
-        _archive_error_archive_aliases "Unknown option \"$1\" for tar-utils file."
-        return 1
-        ;;
-      *)
-        if [ -z "$source_file" ]; then
-          source_file="$1"
-        elif [ -z "$output_name" ]; then
-          output_name="$1"
-        else
-          _archive_error_archive_aliases "Too many arguments for tar-utils file."
-          return 1
-        fi
-        shift
-        ;;
-    esac
-  done
-
-  if [ -z "$source_file" ]; then
-    echo -e "Compress a file to TAR.\nUsage:\n tar-utils file <file_path> [output_name] [-f format] [-t]"
-    return 1
-  fi
-
-  _archive_validate_file_archive_aliases "$source_file" "File" || return 1
-  _archive_require_command_archive_aliases "tar" || return 1
-
-  local tar_flag=""
-  if ! tar_flag="$(_archive_tar_flag_archive_aliases "$format_name")"; then
-    _archive_error_archive_aliases "Unsupported TAR format \"$format_name\"."
-    return 1
-  fi
-
-  local file_extension=""
-  file_extension="$(_archive_tar_extension_archive_aliases "$format_name")"
-  local timestamp_suffix=""
-  timestamp_suffix="$(_archive_timestamp_suffix_archive_aliases "$use_timestamp")"
-
-  local source_parent=""
-  source_parent="$(cd "$(dirname "$source_file")" && pwd)"
-  local source_name=""
-  source_name="$(basename "$source_file")"
-
-  if [ -z "$output_name" ]; then
-    output_name="${source_name}${timestamp_suffix}.${file_extension}"
-  fi
-
-  local archive_output=""
-  archive_output="$(_archive_output_in_base_dir_archive_aliases "$source_parent" "$output_name")"
-
-  echo "Creating TAR archive \"$archive_output\" from file \"$source_file\""
-  if ! _archive_run_tar_archive_aliases "$tar_flag" "$archive_output" -C "$source_parent" "$source_name"; then
-    _archive_error_archive_aliases "Failed to create TAR archive from \"$source_file\"."
-    return 1
-  fi
-
-  echo "Saved to $archive_output"
+  _archive_tar_source_archive_aliases file "$@"
 }
 
 _archive_tar_cur_archive_aliases() {

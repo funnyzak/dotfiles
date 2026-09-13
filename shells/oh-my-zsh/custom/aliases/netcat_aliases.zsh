@@ -40,7 +40,7 @@ _validate_timeout_netcat_aliases() {
 # Connection Testing
 # ==================
 
-alias nc-test='() {
+_netcat_aliases_nc_test() {
   echo -e "Test TCP connection to a host and port.\nUsage:\n nc-test <host> <port> [--timeout seconds:5]\nExample:\n nc-test google.com 80"
 
   if [ $# -lt 2 ]; then
@@ -85,100 +85,45 @@ alias nc-test='() {
     echo "Connection failed: $host:$port is CLOSED or unreachable"
     return 1
   fi
-}'  # Test TCP connection to host and port
+}
 
-alias nc-listen='() {
-  echo -e "Start TCP listener on specified port.\nUsage:\n nc-listen <port> [--verbose]\nExample:\n nc-listen 8080\n nc-listen 8080 --verbose"
+alias nc-test='_netcat_aliases_nc_test'  # Test TCP connection to host and port
 
-  if [ $# -eq 0 ]; then
-    _show_error_netcat_aliases "Error: Missing required parameter: port"
-    return 1
+_netcat_aliases_nc_listen() {
+  if [ $# -eq 0 ] || [ "$1" = "--help" ] || [ "$1" = "-h" ]; then
+    echo "Usage: nc-listen <port> [--udp] [--verbose]"
+    [ $# -gt 0 ]; return $?
   fi
-
-  if ! _check_command_netcat_aliases nc; then
-    return 1
-  fi
-
-  local port="$1"
-  local verbose=false
-
-  # Parse optional parameters
-  while [ $# -gt 1 ]; do
-    case "$2" in
-      --verbose|-v)
-        verbose=true
-        shift
-        ;;
-      *)
-        _show_error_netcat_aliases "Error: Unknown option: $2"
-        return 1
-        ;;
+  local port="$1" option
+  local listen_args=(-l)
+  shift
+  for option in "$@"; do
+    case "$option" in
+      --udp|-u) listen_args+=(-u) ;;
+      --verbose|-v) listen_args+=(-v) ;;
+      *) _show_error_netcat_aliases "Error: Unknown option: $option"; return 1 ;;
     esac
   done
+  _validate_port_netcat_aliases "$port" || return 1
+  _check_command_netcat_aliases nc || return 1
+  nc "${listen_args[@]}" "$port"
+}
 
-  if ! _validate_port_netcat_aliases "$port"; then
-    return 1
-  fi
-
-  echo "Starting TCP listener on port $port..."
-  echo "Press Ctrl+C to stop listening"
-
-  if [ "$verbose" = true ]; then
-    echo "Verbose mode enabled - showing connection details"
-    nc -lv "$port"
-  else
-    nc -l "$port"
-  fi
-}'  # Start TCP listener on specified port
-
-alias nc-udp-listen='() {
-  echo -e "Start UDP listener on specified port.\nUsage:\n nc-udp-listen <port> [--verbose]\nExample:\n nc-udp-listen 8080"
-
+_netcat_aliases_nc_udp_listen() {
   if [ $# -eq 0 ]; then
-    _show_error_netcat_aliases "Error: Missing required parameter: port"
+    echo "Usage: nc-udp-listen <port> [--verbose]" >&2
     return 1
   fi
+  _netcat_aliases_nc_listen "$@" --udp
+}
 
-  if ! _check_command_netcat_aliases nc; then
-    return 1
-  fi
-
-  local port="$1"
-  local verbose=false
-
-  # Parse optional parameters
-  while [ $# -gt 1 ]; do
-    case "$2" in
-      --verbose|-v)
-        verbose=true
-        shift
-        ;;
-      *)
-        _show_error_netcat_aliases "Error: Unknown option: $2"
-        return 1
-        ;;
-    esac
-  done
-
-  if ! _validate_port_netcat_aliases "$port"; then
-    return 1
-  fi
-
-  echo "Starting UDP listener on port $port..."
-  echo "Press Ctrl+C to stop listening"
-
-  if [ "$verbose" = true ]; then
-    echo "Verbose mode enabled - showing packet details"
-    nc -luv "$port"
-  else
-    nc -lu "$port"
-  fi
-}'  # Start UDP listener on specified port
+alias nc-listen='_netcat_aliases_nc_listen' # Start a TCP or UDP listener
+alias nc-udp-listen='_netcat_aliases_nc_udp_listen' # Start a UDP listener
 
 # Port Scanning
 # ============
 
-alias nc-scan='() {
+_netcat_aliases_nc_scan() {
   echo -e "Scan ports on a host to find open ports.\nUsage:\n nc-scan <host> <start_port> <end_port> [--timeout seconds:1]\nExample:\n nc-scan localhost 1 1000\n nc-scan example.com 80 443 --timeout 2"
 
   if [ $# -lt 3 ]; then
@@ -243,9 +188,11 @@ alias nc-scan='() {
   else
     echo "Scan complete. Found ${#open_ports[@]} open port(s)."
   fi
-}'  # Scan ports on a host to find open ports
+}
 
-alias nc-scan-common='() {
+alias nc-scan='_netcat_aliases_nc_scan'  # Scan ports on a host to find open ports
+
+_netcat_aliases_nc_scan_common() {
   echo -e "Scan common ports on a host.\nUsage:\n nc-scan-common <host> [--timeout seconds:2]\nExample:\n nc-scan-common example.com"
 
   if [ $# -eq 0 ]; then
@@ -319,12 +266,14 @@ alias nc-scan-common='() {
   else
     echo "Scan complete. Found ${#open_ports[@]} open common port(s)."
   fi
-}'  # Scan common ports on a host
+}
+
+alias nc-scan-common='_netcat_aliases_nc_scan_common'  # Scan common ports on a host
 
 # Data Transfer
 # ============
 
-alias nc-send-file='() {
+_netcat_aliases_nc_send_file() {
   echo -e "Send file content to a host and port.\nUsage:\n nc-send-file <host> <port> <file_path>\nExample:\n nc-send-file example.com 8080 ./data.txt"
 
   if [ $# -lt 3 ]; then
@@ -373,9 +322,11 @@ alias nc-send-file='() {
     _show_error_netcat_aliases "Error: Failed to send file to $host:$port"
     return 1
   fi
-}'  # Send file content to a host and port
+}
 
-alias nc-send-text='() {
+alias nc-send-file='_netcat_aliases_nc_send_file'  # Send file content to a host and port
+
+_netcat_aliases_nc_send_text() {
   echo -e "Send text content to a host and port.\nUsage:\n nc-send-text <host> <port> <text>\nExample:\n nc-send-text example.com 8080 \"Hello, world!\""
 
   if [ $# -lt 3 ]; then
@@ -401,9 +352,11 @@ alias nc-send-text='() {
     _show_error_netcat_aliases "Error: Failed to send text to $host:$port"
     return 1
   fi
-}'  # Send text content to a host and port
+}
 
-alias nc-receive='() {
+alias nc-send-text='_netcat_aliases_nc_send_text'  # Send text content to a host and port
+
+_netcat_aliases_nc_receive() {
   echo -e "Receive data and save to file.\nUsage:\n nc-receive <port> <output_file>\nExample:\n nc-receive 8080 ./received_data.txt"
 
   if [ $# -lt 2 ]; then
@@ -454,9 +407,11 @@ alias nc-receive='() {
     _show_error_netcat_aliases "Error: Failed to receive data on port $port"
     return 1
   fi
-}'  # Receive data and save to file
+}
 
-alias nc-chat='() {
+alias nc-receive='_netcat_aliases_nc_receive'  # Receive data and save to file
+
+_netcat_aliases_nc_chat() {
   echo -e "Start simple chat server/client.\nUsage:\n Server: nc-chat <port>\n Client: nc-chat <host> <port>\nExample:\n nc-chat 12345\n nc-chat localhost 12345"
 
   if [ $# -eq 0 ]; then
@@ -489,12 +444,14 @@ alias nc-chat='() {
     echo "Type messages and press Enter to send. Press Ctrl+C to exit."
     nc "$host" "$port"
   fi
-}'  # Start simple chat server/client
+}
+
+alias nc-chat='_netcat_aliases_nc_chat'  # Start simple chat server/client
 
 # Network Testing
 # ===============
 
-alias nc-proxy='() {
+_netcat_aliases_nc_proxy() {
   echo -e "Create simple TCP proxy between two ports.\nUsage:\n nc-proxy <listen_port> <target_host> <target_port>\nExample:\n nc-proxy 8080 google.com 80"
 
   if [ $# -lt 3 ]; then
@@ -533,9 +490,11 @@ alias nc-proxy='() {
 
   # Start proxy
   nc -l "$listen_port" < "$temp_pipe" | nc "$target_host" "$target_port" > "$temp_pipe"
-}'  # Create simple TCP proxy
+}
 
-alias nc-web-server='() {
+alias nc-proxy='_netcat_aliases_nc_proxy'  # Create simple TCP proxy
+
+_netcat_aliases_nc_web_server() {
   echo -e "Start simple HTTP server serving current directory.\nUsage:\n nc-web-server <port:8080>\nExample:\n nc-web-server 8080"
 
   local port="${1:-8080}"
@@ -595,12 +554,14 @@ alias nc-web-server='() {
       _nc_http_response "$request"
     } | nc -l "$port"
   done
-}'  # Start simple HTTP server
+}
+
+alias nc-web-server='_netcat_aliases_nc_web_server'  # Start simple HTTP server
 
 # Advanced Testing
 # ================
 
-alias nc-bandwidth='() {
+_netcat_aliases_nc_bandwidth() {
   echo -e "Test network bandwidth between two hosts.\nUsage:\n Server: nc-bandwidth server <port:5001>\n Client: nc-bandwidth client <host> <port:5001> [--size MB:100]\nExample:\n nc-bandwidth server 5001\n nc-bandwidth client server.example.com 5001 --size 100"
 
   if [ $# -eq 0 ]; then
@@ -694,9 +655,11 @@ alias nc-bandwidth='() {
       return 1
       ;;
   esac
-}'  # Test network bandwidth between two hosts
+}
 
-alias nc-ping='() {
+alias nc-bandwidth='_netcat_aliases_nc_bandwidth'  # Test network bandwidth between two hosts
+
+_netcat_aliases_nc_ping() {
   echo -e "Ping a host:port using TCP connection attempts.\nUsage:\n nc-ping <host> <port> [--count 4] [--interval 1]\nExample:\n nc-ping google.com 80\n nc-ping example.com 443 --count 10 --interval 2"
 
   if [ $# -lt 2 ]; then
@@ -773,12 +736,14 @@ alias nc-ping='() {
 
   echo "TCP ping statistics:"
   echo "  Packets: Sent = $count, Received = $success_count, Lost = $failed_count ($((failed_count * 100 / count))% loss)"
-}'  # Ping a host:port using TCP connection attempts
+}
+
+alias nc-ping='_netcat_aliases_nc_ping'  # Ping a host:port using TCP connection attempts
 
 # Help Function
 # ============
 
-alias nc-help='() {
+_netcat_aliases_nc_help() {
   echo "Netcat (nc) Utility Aliases Help"
   echo "================================="
   echo
@@ -816,4 +781,6 @@ alias nc-help='() {
   echo "  nc-web-server 8080"
   echo
   echo "For detailed usage information, run any command without arguments"
-}'  # Display help for netcat aliases
+}
+
+alias nc-help='_netcat_aliases_nc_help'  # Display help for netcat aliases

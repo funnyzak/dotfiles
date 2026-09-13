@@ -18,51 +18,41 @@ _adb_error() {
   return 1
 }
 
-# Helper function to check if device is connected
-_adb_check_device() {
-  local device_count
-  device_count=$(adb devices | grep -v "List of devices attached" | grep -v "^$" | wc -l | tr -d " ")
-
-  if [ "$device_count" -eq 0 ]; then
-    _adb_error "No Android devices connected. Please connect a device and try again."
+# Check the selected device once; adb honors ANDROID_SERIAL itself.
+_adb_require_device() {
+  _adb_check_installed || return 1
+  if ! adb get-state >/dev/null 2>&1; then
+    _adb_error "No ready device selected. Connect/authorize a device; set ANDROID_SERIAL if multiple devices are connected."
     return 1
   fi
-
-  return 0
-}
-
-# Helper function to check if multiple devices are connected
-_adb_check_multiple_devices() {
-  local device_count
-  device_count=$(adb devices | grep -v "List of devices attached" | grep -v "^$" | wc -l | tr -d " ")
-
-  if [ "$device_count" -gt 1 ]; then
-    echo "Multiple devices detected. Please specify a device with -s option or set ANDROID_SERIAL environment variable."
-    adb devices
-    return 0
-  fi
-
-  return 1
 }
 
 # Basic Device Commands
 # -------------------
 
-alias adb-devices='() {
-  echo "List all connected Android devices."
-  echo "Usage: adb-devices"
+_adb_aliases_adb_devices() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "List all connected Android devices."
+    echo "Usage: adb-devices"
+    return 0
+  fi
 
   # Check if adb is installed
   _adb_check_installed || return 1
 
   echo "Listing connected Android devices..."
   adb devices -l
-}' # List all connected Android devices with details
+}
 
-alias adb-connect='() {
-  echo "Connect to a device over TCP/IP."
-  echo "Usage: adb-connect <ip_address[:port]>"
-  echo "Example: adb-connect 192.168.1.100:5555"
+alias adb-devices='_adb_aliases_adb_devices' # List all connected Android devices with details
+
+_adb_aliases_adb_connect() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Connect to a device over TCP/IP."
+    echo "Usage: adb-connect <ip_address[:port]>"
+    echo "Example: adb-connect 192.168.1.100:5555"
+    return 0
+  fi
 
   # Check if adb is installed
   _adb_check_installed || return 1
@@ -75,12 +65,17 @@ alias adb-connect='() {
 
   echo "Connecting to device at $1..."
   adb connect "$1"
-}' # Connect to a device over TCP/IP
+}
 
-alias adb-disconnect='() {
-  echo "Disconnect from a device over TCP/IP."
-  echo "Usage: adb-disconnect [ip_address[:port]]"
-  echo "Example: adb-disconnect 192.168.1.100:5555"
+alias adb-connect='_adb_aliases_adb_connect' # Connect to a device over TCP/IP
+
+_adb_aliases_adb_disconnect() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Disconnect from a device over TCP/IP."
+    echo "Usage: adb-disconnect [ip_address[:port]]"
+    echo "Example: adb-disconnect 192.168.1.100:5555"
+    return 0
+  fi
 
   # Check if adb is installed
   _adb_check_installed || return 1
@@ -92,57 +87,51 @@ alias adb-disconnect='() {
     echo "Disconnecting from device at $1..."
     adb disconnect "$1"
   fi
-}' # Disconnect from a device over TCP/IP
+}
 
-alias adb-tcpip='() {
-  echo "Restart adb in TCP/IP mode on the specified port."
-  echo "Usage: adb-tcpip <port_number:5555>"
+alias adb-disconnect='_adb_aliases_adb_disconnect' # Disconnect from a device over TCP/IP
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_tcpip() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Restart adb in TCP/IP mode on the specified port."
+    echo "Usage: adb-tcpip <port_number:5555>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Use default port if not specified
   local port=${1:-5555}
 
   echo "Restarting adb in TCP/IP mode on port $port..."
   adb tcpip "$port"
-}' # Restart adb in TCP/IP mode
+}
 
-alias adb-usb='() {
-  echo "Restart adb in USB mode."
-  echo "Usage: adb-usb"
+alias adb-tcpip='_adb_aliases_adb_tcpip' # Restart adb in TCP/IP mode
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_usb() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Restart adb in USB mode."
+    echo "Usage: adb-usb"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   echo "Restarting adb in USB mode..."
   adb usb
-}' # Restart adb in USB mode
+}
 
-alias adb-reboot='() {
-  echo "Reboot the device."
-  echo "Usage: adb-reboot [bootloader|recovery|sideload|sideload-auto-reboot]"
+alias adb-usb='_adb_aliases_adb_usb' # Restart adb in USB mode
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_reboot() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Reboot the device."
+    echo "Usage: adb-reboot [bootloader|recovery|sideload|sideload-auto-reboot]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   if [ $# -eq 0 ]; then
     echo "Rebooting device..."
@@ -151,27 +140,25 @@ alias adb-reboot='() {
     echo "Rebooting device into $1 mode..."
     adb reboot "$1"
   fi
-}' # Reboot the device
+}
+
+alias adb-reboot='_adb_aliases_adb_reboot' # Reboot the device
 
 # Application Management Commands
 # -----------------------------
 
-alias adb-install='() {
-  echo "Install an APK on the device."
-  echo "Usage: adb-install [-r] [-g] [-t] <apk_path>"
-  echo "Options:"
-  echo "  -r: Replace existing application"
-  echo "  -g: Grant all runtime permissions"
-  echo "  -t: Allow test packages"
+_adb_aliases_adb_install() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Install an APK on the device."
+    echo "Usage: adb-install [-r] [-g] [-t] <apk_path>"
+    echo "Options:"
+    echo "  -r: Replace existing application"
+    echo "  -g: Grant all runtime permissions"
+    echo "  -t: Allow test packages"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -190,22 +177,20 @@ alias adb-install='() {
 
   echo "Installing $apk_path..."
   adb install "$@"
-}' # Install an APK on the device
+}
 
-alias adb-uninstall='() {
-  echo "Uninstall an application from the device."
-  echo "Usage: adb-uninstall [-k] <package_name>"
-  echo "Options:"
-  echo "  -k: Keep the data and cache directories"
+alias adb-install='_adb_aliases_adb_install' # Install an APK on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_uninstall() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Uninstall an application from the device."
+    echo "Usage: adb-uninstall [-k] <package_name>"
+    echo "Options:"
+    echo "  -k: Keep the data and cache directories"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -215,24 +200,22 @@ alias adb-uninstall='() {
 
   echo "Uninstalling package $@..."
   adb uninstall "$@"
-}' # Uninstall an application from the device
+}
 
-alias adb-packages='() {
-  echo "List all installed packages on the device."
-  echo "Usage: adb-packages [-s|-3|-f]"
-  echo "Options:"
-  echo "  -s: List system packages only"
-  echo "  -3: List third-party packages only"
-  echo "  -f: List package name and associated file"
+alias adb-uninstall='_adb_aliases_adb_uninstall' # Uninstall an application from the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_packages() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "List all installed packages on the device."
+    echo "Usage: adb-packages [-s|-3|-f]"
+    echo "Options:"
+    echo "  -s: List system packages only"
+    echo "  -3: List third-party packages only"
+    echo "  -f: List package name and associated file"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local option=""
   if [ $# -gt 0 ]; then
@@ -241,20 +224,18 @@ alias adb-packages='() {
 
   echo "Listing installed packages..."
   adb shell pm list packages "$option"
-}' # List all installed packages on the device
+}
 
-alias adb-clear='() {
-  echo "Clear app data for a specific package."
-  echo "Usage: adb-clear <package_name>"
+alias adb-packages='_adb_aliases_adb_packages' # List all installed packages on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_clear() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Clear app data for a specific package."
+    echo "Usage: adb-clear <package_name>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -264,21 +245,19 @@ alias adb-clear='() {
 
   echo "Clearing data for package $1..."
   adb shell pm clear "$1"
-}' # Clear app data for a specific package
+}
 
-alias adb-start='() {
-  echo "Start an application on the device."
-  echo "Usage: adb-start <package_name/activity_name>"
-  echo "Example: adb-start com.android.settings/com.android.settings.Settings"
+alias adb-clear='_adb_aliases_adb_clear' # Clear app data for a specific package
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_start() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Start an application on the device."
+    echo "Usage: adb-start <package_name/activity_name>"
+    echo "Example: adb-start com.android.settings/com.android.settings.Settings"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -288,20 +267,18 @@ alias adb-start='() {
 
   echo "Starting $1..."
   adb shell am start -n "$1"
-}' # Start an application on the device
+}
 
-alias adb-stop='() {
-  echo "Force stop an application on the device."
-  echo "Usage: adb-stop <package_name>"
+alias adb-start='_adb_aliases_adb_start' # Start an application on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_stop() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Force stop an application on the device."
+    echo "Usage: adb-stop <package_name>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -311,23 +288,21 @@ alias adb-stop='() {
 
   echo "Force stopping $1..."
   adb shell am force-stop "$1"
-}' # Force stop an application on the device
+}
+
+alias adb-stop='_adb_aliases_adb_stop' # Force stop an application on the device
 
 # File Management Commands
 # ----------------------
 
-alias adb-push='() {
-  echo "Push a file or directory to the device."
-  echo "Usage: adb-push <local_path> <remote_path>"
+_adb_aliases_adb_push() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Push a file or directory to the device."
+    echo "Usage: adb-push <local_path> <remote_path>"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -lt 2 ]; then
@@ -343,20 +318,18 @@ alias adb-push='() {
 
   echo "Pushing $1 to $2..."
   adb push "$1" "$2"
-}' # Push a file or directory to the device
+}
 
-alias adb-pull='() {
-  echo "Pull a file or directory from the device."
-  echo "Usage: adb-pull <remote_path> [local_path]"
+alias adb-push='_adb_aliases_adb_push' # Push a file or directory to the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_pull() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Pull a file or directory from the device."
+    echo "Usage: adb-pull <remote_path> [local_path]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -371,39 +344,35 @@ alias adb-pull='() {
     echo "Pulling $1 to $2..."
     adb pull "$1" "$2"
   fi
-}' # Pull a file or directory from the device
+}
 
-alias adb-ls='() {
-  echo "List files on the device."
-  echo "Usage: adb-ls [remote_path:/sdcard]"
+alias adb-pull='_adb_aliases_adb_pull' # Pull a file or directory from the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_ls() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "List files on the device."
+    echo "Usage: adb-ls [remote_path:/sdcard]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local remote_path=${1:-/sdcard}
 
   echo "Listing files in $remote_path..."
   adb shell ls -la "$remote_path"
-}' # List files on the device
+}
 
-alias adb-rm='() {
-  echo "Remove a file or directory from the device."
-  echo "Usage: adb-rm <remote_path>"
+alias adb-ls='_adb_aliases_adb_ls' # List files on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_rm() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Remove a file or directory from the device."
+    echo "Usage: adb-rm <remote_path>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -413,80 +382,72 @@ alias adb-rm='() {
 
   echo "Removing $1 from device..."
   adb shell rm -rf "$1"
-}' # Remove a file or directory from the device
+}
+
+alias adb-rm='_adb_aliases_adb_rm' # Remove a file or directory from the device
 
 # Logging and Debugging Commands
 # ----------------------------
 
-alias adb-logcat='() {
-  echo "View device log output."
-  echo "Usage: adb-logcat [options] [filter_spec]"
-  echo "Example: adb-logcat -v time ActivityManager:I *:E"
+_adb_aliases_adb_logcat() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "View device log output."
+    echo "Usage: adb-logcat [options] [filter_spec]"
+    echo "Example: adb-logcat -v time ActivityManager:I *:E"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   echo "Starting logcat..."
   adb logcat "$@"
-}' # View device log output
+}
 
-alias adb-logcat-clear='() {
-  echo "Clear the logcat buffer."
-  echo "Usage: adb-logcat-clear"
+alias adb-logcat='_adb_aliases_adb_logcat' # View device log output
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_logcat_clear() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Clear the logcat buffer."
+    echo "Usage: adb-logcat-clear"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   echo "Clearing logcat buffer..."
   adb logcat -c
-}' # Clear the logcat buffer
+}
 
-alias adb-bugreport='() {
-  echo "Generate a bug report from the device."
-  echo "Usage: adb-bugreport [output_path:./bugreport.zip]"
+alias adb-logcat-clear='_adb_aliases_adb_logcat_clear' # Clear the logcat buffer
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_bugreport() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Generate a bug report from the device."
+    echo "Usage: adb-bugreport [output_path:./bugreport.zip]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local output_path=${1:-./bugreport.zip}
 
   echo "Generating bug report to $output_path..."
   adb bugreport "$output_path"
-}' # Generate a bug report from the device
+}
+
+alias adb-bugreport='_adb_aliases_adb_bugreport' # Generate a bug report from the device
 
 # Screen and Input Commands
 # -----------------------
 
-alias adb-screenshot='() {
-  echo "Take a screenshot from the device."
-  echo "Usage: adb-screenshot [output_path:./screenshot.png]"
+_adb_aliases_adb_screenshot() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Take a screenshot from the device."
+    echo "Usage: adb-screenshot [output_path:./screenshot.png]"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local output_path=${1:-./screenshot.png}
   local temp_path="/sdcard/screenshot.png"
@@ -497,20 +458,18 @@ alias adb-screenshot='() {
   adb shell rm "$temp_path"
 
   echo "Screenshot saved to $output_path"
-}' # Take a screenshot from the device
+}
 
-alias adb-screenrecord='() {
-  echo "Record the device screen."
-  echo "Usage: adb-screenrecord [output_path:./screenrecord.mp4] [time_limit_seconds:180]"
+alias adb-screenshot='_adb_aliases_adb_screenshot' # Take a screenshot from the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_screenrecord() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Record the device screen."
+    echo "Usage: adb-screenrecord [output_path:./screenrecord.mp4] [time_limit_seconds:180]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local output_path=${1:-./screenrecord.mp4}
   local time_limit=${2:-180}
@@ -524,20 +483,18 @@ alias adb-screenrecord='() {
   adb shell rm "$temp_path"
 
   echo "Screen recording saved to $output_path"
-}' # Record the device screen
+}
 
-alias adb-tap='() {
-  echo "Simulate a tap on the screen."
-  echo "Usage: adb-tap <x_coordinate> <y_coordinate>"
+alias adb-screenrecord='_adb_aliases_adb_screenrecord' # Record the device screen
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_tap() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Simulate a tap on the screen."
+    echo "Usage: adb-tap <x_coordinate> <y_coordinate>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -lt 2 ]; then
@@ -547,20 +504,18 @@ alias adb-tap='() {
 
   echo "Tapping at coordinates ($1, $2)..."
   adb shell input tap "$1" "$2"
-}' # Simulate a tap on the screen
+}
 
-alias adb-swipe='() {
-  echo "Simulate a swipe on the screen."
-  echo "Usage: adb-swipe <x1> <y1> <x2> <y2> [duration_ms:300]"
+alias adb-tap='_adb_aliases_adb_tap' # Simulate a tap on the screen
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_swipe() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Simulate a swipe on the screen."
+    echo "Usage: adb-swipe <x1> <y1> <x2> <y2> [duration_ms:300]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -lt 4 ]; then
@@ -572,20 +527,18 @@ alias adb-swipe='() {
 
   echo "Swiping from ($1, $2) to ($3, $4) with duration $duration ms..."
   adb shell input swipe "$1" "$2" "$3" "$4" "$duration"
-}' # Simulate a swipe on the screen
+}
 
-alias adb-text='() {
-  echo "Input text on the device."
-  echo "Usage: adb-text <text>"
+alias adb-swipe='_adb_aliases_adb_swipe' # Simulate a swipe on the screen
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_text() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Input text on the device."
+    echo "Usage: adb-text <text>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -595,21 +548,19 @@ alias adb-text='() {
 
   echo "Inputting text: $1"
   adb shell input text "$1"
-}' # Input text on the device
+}
 
-alias adb-key='() {
-  echo "Simulate a keyevent on the device."
-  echo "Usage: adb-key <keycode>"
-  echo "Common keycodes: KEYCODE_HOME (3), KEYCODE_BACK (4), KEYCODE_MENU (82)"
+alias adb-text='_adb_aliases_adb_text' # Input text on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_key() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Simulate a keyevent on the device."
+    echo "Usage: adb-key <keycode>"
+    echo "Common keycodes: KEYCODE_HOME (3), KEYCODE_BACK (4), KEYCODE_MENU (82)"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -eq 0 ]; then
@@ -619,23 +570,21 @@ alias adb-key='() {
 
   echo "Sending keyevent: $1"
   adb shell input keyevent "$1"
-}' # Simulate a keyevent on the device
+}
+
+alias adb-key='_adb_aliases_adb_key' # Simulate a keyevent on the device
 
 # Network Commands
 # --------------
 
-alias adb-wifi='() {
-  echo "Enable wireless debugging on device."
-  echo "Usage: adb-wifi"
+_adb_aliases_adb_wifi() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Enable wireless debugging on device."
+    echo "Usage: adb-wifi"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   local device_ip
   device_ip=$(adb shell ip route | awk "{print \$9}" | head -n 1)
@@ -656,20 +605,18 @@ alias adb-wifi='() {
   adb connect "$device_ip:5555"
 
   echo "You can now disconnect the USB cable and continue using ADB wirelessly."
-}' # Enable wireless debugging on device
+}
 
-alias adb-forward='() {
-  echo "Forward local port to device port."
-  echo "Usage: adb-forward <local_port> <remote_port>"
+alias adb-wifi='_adb_aliases_adb_wifi' # Enable wireless debugging on device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_forward() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Forward local port to device port."
+    echo "Usage: adb-forward <local_port> <remote_port>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -lt 2 ]; then
@@ -679,20 +626,18 @@ alias adb-forward='() {
 
   echo "Forwarding local port $1 to device port $2..."
   adb forward tcp:"$1" tcp:"$2"
-}' # Forward local port to device port
+}
 
-alias adb-reverse='() {
-  echo "Reverse forward device port to local port."
-  echo "Usage: adb-reverse <remote_port> <local_port>"
+alias adb-forward='_adb_aliases_adb_forward' # Forward local port to device port
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_reverse() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Reverse forward device port to local port."
+    echo "Usage: adb-reverse <remote_port> <local_port>"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   # Verify parameters
   if [ $# -lt 2 ]; then
@@ -702,23 +647,21 @@ alias adb-reverse='() {
 
   echo "Reverse forwarding device port $1 to local port $2..."
   adb reverse tcp:"$1" tcp:"$2"
-}' # Reverse forward device port to local port
+}
+
+alias adb-reverse='_adb_aliases_adb_reverse' # Reverse forward device port to local port
 
 # System Commands
 # -------------
 
-alias adb-shell='() {
-  echo "Start a remote shell on the device."
-  echo "Usage: adb-shell [command]"
+_adb_aliases_adb_shell() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Start a remote shell on the device."
+    echo "Usage: adb-shell [command]"
+    return 0
+  fi
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
-
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   if [ $# -eq 0 ]; then
     echo "Starting interactive shell..."
@@ -727,20 +670,18 @@ alias adb-shell='() {
     echo "Running command: $@"
     adb shell "$@"
   fi
-}' # Start a remote shell on the device
+}
 
-alias adb-prop='() {
-  echo "Get or set a system property."
-  echo "Usage: adb-prop [property_name] [property_value]"
+alias adb-shell='_adb_aliases_adb_shell' # Start a remote shell on the device
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_prop() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Get or set a system property."
+    echo "Usage: adb-prop [property_name] [property_value]"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   if [ $# -eq 0 ]; then
     echo "Listing all system properties..."
@@ -752,57 +693,60 @@ alias adb-prop='() {
     echo "Setting property $1 to $2..."
     adb shell setprop "$1" "$2"
   fi
-}' # Get or set a system property
+}
 
-alias adb-version='() {
-  echo "Show ADB version."
-  echo "Usage: adb-version"
+alias adb-prop='_adb_aliases_adb_prop' # Get or set a system property
+
+_adb_aliases_adb_version() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Show ADB version."
+    echo "Usage: adb-version"
+    return 0
+  fi
 
   # Check if adb is installed
   _adb_check_installed || return 1
 
   echo "ADB version:"
   adb version
-}' # Show ADB version
+}
 
-alias adb-root='() {
-  echo "Restart ADB with root permissions."
-  echo "Usage: adb-root"
+alias adb-version='_adb_aliases_adb_version' # Show ADB version
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_root() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Restart ADB with root permissions."
+    echo "Usage: adb-root"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   echo "Restarting ADB with root permissions..."
   adb root
-}' # Restart ADB with root permissions
+}
 
-alias adb-unroot='() {
-  echo "Restart ADB without root permissions."
-  echo "Usage: adb-unroot"
+alias adb-root='_adb_aliases_adb_root' # Restart ADB with root permissions
 
-  # Check if adb is installed
-  _adb_check_installed || return 1
+_adb_aliases_adb_unroot() {
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Restart ADB without root permissions."
+    echo "Usage: adb-unroot"
+    return 0
+  fi
 
-  # Check if device is connected
-  _adb_check_device || return 1
-
-  # Check if multiple devices are connected
-  _adb_check_multiple_devices
+  _adb_require_device || return 1
 
   echo "Restarting ADB without root permissions..."
   adb unroot
-}' # Restart ADB without root permissions
+}
+
+alias adb-unroot='_adb_aliases_adb_unroot' # Restart ADB without root permissions
 
 # Help Command
 # -----------
 
-alias adb-help='() {
+_adb_aliases_adb_help() {
   echo "ADB aliases help guide"
   echo "--------------------"
   echo ""
@@ -852,4 +796,6 @@ alias adb-help='() {
   echo "  adb-version       - Show ADB version"
   echo "  adb-root          - Restart ADB with root permissions"
   echo "  adb-unroot        - Restart ADB without root permissions"
-}' # Show help information for ADB aliases
+}
+
+alias adb-help='_adb_aliases_adb_help' # Show help information for ADB aliases

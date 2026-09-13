@@ -245,10 +245,18 @@ _upload_aliases_validate_litterbox_time() {
   esac
 }
 
-_upload_aliases_upload_file_to_imgloc() {
+_upload_aliases_upload_json_image() {
+  local service_name="$1" api_url="$2"
+  shift 2
   local api_key="$1"
   local file_path="$2"
   local output_format="$3"
+  local auth_args=()
+  if [[ "$service_name" == ImgLoc ]]; then
+    auth_args=(-H "X-API-Key: $api_key")
+  else
+    auth_args=(-F "key=$api_key" -F "action=upload" -F "format=json")
+  fi
   local response_file
   local error_file
   local response_body
@@ -262,22 +270,22 @@ _upload_aliases_upload_file_to_imgloc() {
   if [ -z "$response_file" ] || [ -z "$error_file" ]; then
     [ -n "$response_file" ] && rm -f "$response_file"
     [ -n "$error_file" ] && rm -f "$error_file"
-    _show_error_upload_aliases "Error: Failed to create temporary files for ImgLoc upload."
+    _show_error_upload_aliases "Error: Failed to create temporary files for $service_name upload."
     return 1
   fi
 
   http_code=$(curl -sS -o "$response_file" -w "%{http_code}" \
     -X POST \
-    -H "X-API-Key: $api_key" \
+    "${auth_args[@]}" \
     -F "source=@$file_path" \
-    "https://imgloc.com/api/1/upload" 2>"$error_file")
+    "$api_url" 2>"$error_file")
   curl_exit=$?
 
   response_body=$(cat "$response_file")
   rm -f "$response_file"
 
   if [ $curl_exit -ne 0 ]; then
-    _show_error_upload_aliases "Error: Failed to upload \"$file_path\" to imgloc.com."
+    _show_error_upload_aliases "Error: Failed to upload \"$file_path\" to $service_name."
     if [ -s "$error_file" ]; then
       cat "$error_file" >&2
     fi
@@ -293,7 +301,7 @@ _upload_aliases_upload_file_to_imgloc() {
       error_message=$(_upload_aliases_extract_json_value "$response_body" ".status_txt")
     fi
     if [ -z "$error_message" ]; then
-      error_message="ImgLoc API request failed with HTTP $http_code."
+      error_message="$service_name API request failed with HTTP $http_code."
     fi
 
     _show_error_upload_aliases "Error: ${error_message}"
@@ -304,7 +312,7 @@ _upload_aliases_upload_file_to_imgloc() {
   fi
 
   if ! _upload_aliases_emit_json_image_output "$response_body" "$output_format" "$file_path"; then
-    _show_error_upload_aliases "Error: Failed to parse ImgLoc response for \"$file_path\"."
+    _show_error_upload_aliases "Error: Failed to parse $service_name response for \"$file_path\"."
     if [ -n "$response_body" ]; then
       _upload_aliases_print_json "$response_body" >&2
     fi
@@ -314,75 +322,12 @@ _upload_aliases_upload_file_to_imgloc() {
   return 0
 }
 
+_upload_aliases_upload_file_to_imgloc() {
+  _upload_aliases_upload_json_image ImgLoc "https://imgloc.com/api/1/upload" "$@"
+}
+
 _upload_aliases_upload_file_to_freeimage() {
-  local api_key="$1"
-  local file_path="$2"
-  local output_format="$3"
-  local response_file
-  local error_file
-  local response_body
-  local http_code
-  local curl_exit
-  local error_message
-
-  response_file=$(mktemp)
-  error_file=$(mktemp)
-
-  if [ -z "$response_file" ] || [ -z "$error_file" ]; then
-    [ -n "$response_file" ] && rm -f "$response_file"
-    [ -n "$error_file" ] && rm -f "$error_file"
-    _show_error_upload_aliases "Error: Failed to create temporary files for Freeimage upload."
-    return 1
-  fi
-
-  http_code=$(curl -sS -o "$response_file" -w "%{http_code}" \
-    -X POST \
-    -F "key=$api_key" \
-    -F "action=upload" \
-    -F "format=json" \
-    -F "source=@$file_path" \
-    "https://freeimage.host/api/1/upload" 2>"$error_file")
-  curl_exit=$?
-
-  response_body=$(cat "$response_file")
-  rm -f "$response_file"
-
-  if [ $curl_exit -ne 0 ]; then
-    _show_error_upload_aliases "Error: Failed to upload \"$file_path\" to freeimage.host."
-    if [ -s "$error_file" ]; then
-      cat "$error_file" >&2
-    fi
-    rm -f "$error_file"
-    return 1
-  fi
-
-  rm -f "$error_file"
-
-  if [ "$http_code" != "200" ]; then
-    error_message=$(_upload_aliases_extract_json_value "$response_body" ".error.message")
-    if [ -z "$error_message" ]; then
-      error_message=$(_upload_aliases_extract_json_value "$response_body" ".status_txt")
-    fi
-    if [ -z "$error_message" ]; then
-      error_message="Freeimage API request failed with HTTP $http_code."
-    fi
-
-    _show_error_upload_aliases "Error: ${error_message}"
-    if [ -n "$response_body" ]; then
-      _upload_aliases_print_json "$response_body" >&2
-    fi
-    return 1
-  fi
-
-  if ! _upload_aliases_emit_json_image_output "$response_body" "$output_format" "$file_path"; then
-    _show_error_upload_aliases "Error: Failed to parse Freeimage response for \"$file_path\"."
-    if [ -n "$response_body" ]; then
-      _upload_aliases_print_json "$response_body" >&2
-    fi
-    return 1
-  fi
-
-  return 0
+  _upload_aliases_upload_json_image Freeimage "https://freeimage.host/api/1/upload" "$@"
 }
 
 _upload_aliases_upload_file_to_catbox() {
@@ -504,7 +449,7 @@ _upload_aliases_upload_file_to_litterbox() {
   return 0
 }
 
-alias upload-alist='() {
+_upload_aliases_upload_alist() {
   echo -e "Upload files to alist with enhanced features.\nUsage:\n upload-alist [options] <file_path> [file_path2] [file_path3] ..."
   echo -e "Options:\n  -a, --api-url URL       API base URL\n  -u, --username USER     Username for authentication"
   echo -e "  -p, --password PASS     Password for authentication\n  -t, --token TOKEN       Pre-existing token"
@@ -531,9 +476,11 @@ alias upload-alist='() {
   fi
 
   rm -f "$tmp_file"
-}' # Upload files to alist with multiple file support and enhanced features
+}
 
-alias upload-imgloc='() {
+alias upload-alist='_upload_aliases_upload_alist' # Upload files to alist with multiple file support and enhanced features
+
+_upload_aliases_upload_imgloc() {
   local api_key="${IMGLOC_API_KEY:-}"
   local output_format="direct"
   local has_error=0
@@ -629,9 +576,11 @@ alias upload-imgloc='() {
   done
 
   [ $has_error -eq 0 ]
-}' # Upload image files to imgloc.com via API
+}
 
-alias upload-freeimage='() {
+alias upload-imgloc='_upload_aliases_upload_imgloc' # Upload image files to imgloc.com via API
+
+_upload_aliases_upload_freeimage() {
   local api_key="${FREEIMAGE_HOST_API_KEY:-${FREEIMAGE_API_KEY:-}}"
   local output_format="direct"
   local has_error=0
@@ -727,9 +676,11 @@ alias upload-freeimage='() {
   done
 
   [ $has_error -eq 0 ]
-}' # Upload image files to freeimage.host via API
+}
 
-alias upload-catbox='() {
+alias upload-freeimage='_upload_aliases_upload_freeimage' # Upload image files to freeimage.host via API
+
+_upload_aliases_upload_catbox() {
   local userhash="${CATBOX_USERHASH:-}"
   local output_format="direct"
   local has_error=0
@@ -810,9 +761,11 @@ alias upload-catbox='() {
   done
 
   [ $has_error -eq 0 ]
-}' # Upload files to catbox.moe
+}
 
-alias upload-litterbox='() {
+alias upload-catbox='_upload_aliases_upload_catbox' # Upload files to catbox.moe
+
+_upload_aliases_upload_litterbox() {
   local retention_time="1h"
   local output_format="direct"
   local has_error=0
@@ -894,9 +847,11 @@ alias upload-litterbox='() {
   done
 
   [ $has_error -eq 0 ]
-}' # Upload files to litterbox.catbox.moe temporary storage
+}
 
-alias upload-help='() {
+alias upload-litterbox='_upload_aliases_upload_litterbox' # Upload files to litterbox.catbox.moe temporary storage
+
+_upload_aliases_upload_help() {
   echo "Upload Aliases Help"
   echo "==================="
   echo ""
@@ -912,4 +867,6 @@ alias upload-help='() {
   echo "  FREEIMAGE_HOST_API_KEY - Default API key for upload-freeimage"
   echo "  FREEIMAGE_API_KEY - Alternate API key variable for upload-freeimage"
   echo "  IMGLOC_API_KEY - Default API key for upload-imgloc"
-}' # Upload Aliases Help
+}
+
+alias upload-help='_upload_aliases_upload_help' # Upload Aliases Help

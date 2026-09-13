@@ -1288,24 +1288,24 @@ _text_help_text_aliases() {
 # Alias Exports
 ### --- ###
 
-alias txt-dd='() { _text_dedup_text_aliases "$@"; }' # Remove duplicate lines while preserving order by default
-alias txt-dedup='() { _text_dedup_text_aliases "$@"; }' # Readable alias for duplicate line removal
-alias txt-case='() { _text_case_text_aliases "$@"; }' # Convert file content to lower, upper, or title case
-alias txt-up='() { _text_case_text_aliases --mode upper "$@"; }' # Shortcut for uppercase conversion
-alias txt-low='() { _text_case_text_aliases --mode lower "$@"; }' # Shortcut for lowercase conversion
-alias txt-title='() { _text_case_text_aliases --mode title "$@"; }' # Shortcut for title case conversion
-alias txt-nl='() { _text_line_numbers_text_aliases "$@"; }' # Add or remove line numbers
-alias txt-trim='() { _text_trim_text_aliases "$@"; }' # Trim whitespace with safe defaults
-alias txt-eol='() { _text_eol_text_aliases "$@"; }' # Normalize line endings without dos2unix dependency
-alias txt-wc='() { _text_wc_text_aliases "$@"; }' # Show line, word, and byte counts
-alias txt-chars='() { _text_chars_text_aliases "$@"; }' # Show character counts for text files
-alias txt-stats='() { _text_stats_text_aliases "$@"; }' # Show line, word, character, and byte counts
-alias txt-help='() { _text_help_text_aliases "$@"; }' # Display help for text aliases
+alias txt-dd='_text_dedup_text_aliases' # Remove duplicate lines while preserving order by default
+alias txt-dedup='_text_dedup_text_aliases' # Readable alias for duplicate line removal
+alias txt-case='_text_case_text_aliases' # Convert file content to lower, upper, or title case
+alias txt-up='_text_case_text_aliases --mode upper' # Shortcut for uppercase conversion
+alias txt-low='_text_case_text_aliases --mode lower' # Shortcut for lowercase conversion
+alias txt-title='_text_case_text_aliases --mode title' # Shortcut for title case conversion
+alias txt-nl='_text_line_numbers_text_aliases' # Add or remove line numbers
+alias txt-trim='_text_trim_text_aliases' # Trim whitespace with safe defaults
+alias txt-eol='_text_eol_text_aliases' # Normalize line endings without dos2unix dependency
+alias txt-wc='_text_wc_text_aliases' # Show line, word, and byte counts
+alias txt-chars='_text_chars_text_aliases' # Show character counts for text files
+alias txt-stats='_text_stats_text_aliases' # Show line, word, character, and byte counts
+alias txt-help='_text_help_text_aliases' # Display help for text aliases
 
 # Legacy Compatibility
 ### --- ###
 
-alias text-dedup='() { _text_dedup_text_aliases "$@"; }' # Legacy wrapper for txt-dd
-alias text-case='() { _text_case_text_aliases "$@"; }' # Legacy wrapper for txt-case
-alias text-linenum='() { _text_line_numbers_text_aliases "$@"; }' # Legacy wrapper for txt-nl
-alias text-help='() { _text_help_text_aliases "$@"; }' # Legacy wrapper for txt-help
+alias text-dedup='_text_dedup_text_aliases' # Legacy wrapper for txt-dd
+alias text-case='_text_case_text_aliases' # Legacy wrapper for txt-case
+alias text-linenum='_text_line_numbers_text_aliases' # Legacy wrapper for txt-nl
+alias text-help='_text_help_text_aliases' # Legacy wrapper for txt-help

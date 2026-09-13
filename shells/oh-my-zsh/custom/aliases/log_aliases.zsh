@@ -829,40 +829,40 @@ _log_help_entry_log_aliases() {
 
 # Log viewing with keyword filtering
 ### --- ###
-alias logf='() { _log_filter_entry_log_aliases "logf" "$@"; }' # Filter log file content by keyword(s)
-alias log-filter='() { _log_filter_entry_log_aliases "log-filter" "$@"; }' # Filter log file content by keyword(s) (original name)
-alias logmf='() { _log_multi_filter_entry_log_aliases "logmf" "$@"; }' # Filter log file content by multiple keywords (AND logic)
-alias log-multi-filter='() { _log_multi_filter_entry_log_aliases "log-multi-filter" "$@"; }' # Filter log file content by multiple keywords (AND logic) (original name)
+alias logf='_log_filter_entry_log_aliases "logf"' # Filter log file content by keyword(s)
+alias log-filter='_log_filter_entry_log_aliases "log-filter"' # Filter log file content by keyword(s) (original name)
+alias logmf='_log_multi_filter_entry_log_aliases "logmf"' # Filter log file content by multiple keywords (AND logic)
+alias log-multi-filter='_log_multi_filter_entry_log_aliases "log-multi-filter"' # Filter log file content by multiple keywords (AND logic) (original name)
 
 # Log viewing with highlighting
 ### --- ###
-alias logh='() { _log_highlight_entry_log_aliases "logh" "$@"; }' # View log file with highlighted patterns
-alias log-highlight='() { _log_highlight_entry_log_aliases "log-highlight" "$@"; }' # View log file with highlighted patterns (original name)
+alias logh='_log_highlight_entry_log_aliases "logh"' # View log file with highlighted patterns
+alias log-highlight='_log_highlight_entry_log_aliases "log-highlight"' # View log file with highlighted patterns (original name)
 
 # Real-time log monitoring
 ### --- ###
-alias logw='() { _log_watch_entry_log_aliases "logw" "$@"; }' # Watch log file in real-time with optional refresh interval
-alias log-watch='() { _log_watch_entry_log_aliases "log-watch" "$@"; }' # Watch log file in real-time with optional refresh interval (original name)
-alias logfh='() { _log_follow_highlight_entry_log_aliases "logfh" "$@"; }' # Follow log file updates with highlighted patterns
-alias log-follow-highlight='() { _log_follow_highlight_entry_log_aliases "log-follow-highlight" "$@"; }' # Follow log file updates with highlighted patterns (original name)
+alias logw='_log_watch_entry_log_aliases "logw"' # Watch log file in real-time with optional refresh interval
+alias log-watch='_log_watch_entry_log_aliases "log-watch"' # Watch log file in real-time with optional refresh interval (original name)
+alias logfh='_log_follow_highlight_entry_log_aliases "logfh"' # Follow log file updates with highlighted patterns
+alias log-follow-highlight='_log_follow_highlight_entry_log_aliases "log-follow-highlight"' # Follow log file updates with highlighted patterns (original name)
 
 # Quick shortcuts for common log files
 ### --- ###
-alias sysl='() { _log_system_entry_log_aliases "$@"; }' # View system log with highlighting
+alias sysl='_log_system_entry_log_aliases' # View system log with highlighting
 
 # Log file clearing
 ### --- ###
-alias log-clear='() { _log_clear_entry_log_aliases "log-clear" "$@"; }' # Clear log file(s) (truncate to zero length)
-alias logc='() { _log_clear_entry_log_aliases "logc" "$@"; }' # Clear log file(s) using the short alias
+alias log-clear='_log_clear_entry_log_aliases "log-clear"' # Clear log file(s) (truncate to zero length)
+alias logc='_log_clear_entry_log_aliases "logc"' # Clear log file(s) using the short alias
 
 # Fixed line follow shortcuts
 ### --- ###
-alias log100='() { _log_tail_follow_entry_log_aliases "log100" "100" "$@"; }' # Display last 100 lines of file and follow updates
-alias log200='() { _log_tail_follow_entry_log_aliases "log200" "200" "$@"; }' # Display last 200 lines of file and follow updates
-alias log500='() { _log_tail_follow_entry_log_aliases "log500" "500" "$@"; }' # Display last 500 lines of file and follow updates
-alias log1000='() { _log_tail_follow_entry_log_aliases "log1000" "1000" "$@"; }' # Display last 1000 lines of file and follow updates
-alias log2000='() { _log_tail_follow_entry_log_aliases "log2000" "2000" "$@"; }' # Display last 2000 lines of file and follow updates
+alias log100='_log_tail_follow_entry_log_aliases "log100" "100"' # Display last 100 lines of file and follow updates
+alias log200='_log_tail_follow_entry_log_aliases "log200" "200"' # Display last 200 lines of file and follow updates
+alias log500='_log_tail_follow_entry_log_aliases "log500" "500"' # Display last 500 lines of file and follow updates
+alias log1000='_log_tail_follow_entry_log_aliases "log1000" "1000"' # Display last 1000 lines of file and follow updates
+alias log2000='_log_tail_follow_entry_log_aliases "log2000" "2000"' # Display last 2000 lines of file and follow updates
 
 # Help function
 ### --- ###
-alias log-help='() { _log_help_entry_log_aliases "$@"; }' # Display help for advanced log viewing aliases
+alias log-help='_log_help_entry_log_aliases' # Display help for advanced log viewing aliases

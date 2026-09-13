@@ -32,7 +32,7 @@ _find_sshd_config_ssh_server_aliases() {
 }
 
 # View SSH server configuration
-alias ssh-srv-config='() {
+_ssh_server_aliases_ssh_srv_config() {
   echo -e "View SSH server configuration file.\nUsage:\n  ssh-srv-config [--search <pattern>]\nOptions:\n  --search <pattern>: Search for specific configuration pattern"
 
   local search_pattern=""
@@ -65,10 +65,12 @@ alias ssh-srv-config='() {
   else
     less "$config_file" || cat "$config_file"
   fi
-}' # View SSH server configuration file with search option
+}
+
+alias ssh-srv-config='_ssh_server_aliases_ssh_srv_config' # View SSH server configuration file with search option
 
 # Edit SSH server configuration
-alias ssh-srv-edit='() {
+_ssh_server_aliases_ssh_srv_edit() {
   echo -e "Edit SSH server configuration file with default or specified editor.\nUsage:\n  ssh-srv-edit [editor_name:${EDITOR:-nano}]\nParameters:\n  editor_name: Editor to use (default: $EDITOR or nano if not set)"
 
   if ! _check_sshd_ssh_server_aliases; then return 1; fi
@@ -104,10 +106,12 @@ alias ssh-srv-edit='() {
   fi
 
   echo "Configuration edited. Remember to test it with ssh-srv-test before restarting the server."
-}' # Edit SSH server configuration file
+}
+
+alias ssh-srv-edit='_ssh_server_aliases_ssh_srv_edit' # Edit SSH server configuration file
 
 # Restart SSH server
-alias ssh-srv-restart='() {
+_ssh_server_aliases_ssh_srv_restart() {
   echo -e "Restart SSH server using available service manager.\nUsage:\n  ssh-srv-restart [--test]\nOptions:\n  --test: Test configuration before restarting"
 
   local test_first=false
@@ -174,10 +178,12 @@ alias ssh-srv-restart='() {
     _show_error_ssh_server "Failed to restart SSH server. Please check logs for details."
     return 1
   fi
-}' # Restart SSH server with optional test
+}
+
+alias ssh-srv-restart='_ssh_server_aliases_ssh_srv_restart' # Restart SSH server with optional test
 
 # Check SSH server status
-alias ssh-srv-status='() {
+_ssh_server_aliases_ssh_srv_status() {
   echo -e "Check SSH server status using available service manager.\nUsage:\n  ssh-srv-status [--port <port_number:22>]\nOptions:\n  --port: Check specific port instead of default port 22"
 
   local port="22"
@@ -279,10 +285,12 @@ alias ssh-srv-status='() {
   else
     return 1
   fi
-}' # Check SSH server status with port option
+}
+
+alias ssh-srv-status='_ssh_server_aliases_ssh_srv_status' # Check SSH server status with port option
 
 # View SSH server logs
-alias ssh-srv-logs='() {
+_ssh_server_aliases_ssh_srv_logs() {
   echo -e "View SSH server logs from system log files.\nUsage:\n  ssh-srv-logs [options]\nOptions:\n  --lines <num_lines:50>: Number of lines to display\n  --follow: Follow log output in real-time\n  --search <pattern>: Search for specific pattern in logs"
 
   if ! _check_sshd_ssh_server_aliases; then return 1; fi
@@ -292,14 +300,17 @@ alias ssh-srv-logs='() {
   local search_pattern=""
 
   # Parse arguments
-  local i=1
-  while [[ $i -le $# ]]; do
-    local arg="${!i}"
+  if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
+    num_lines="$1"
+    shift
+  fi
+  while [[ $# -gt 0 ]]; do
+    local arg="$1"
     case "$arg" in
       --lines)
-        i=$((i+1))
-        if [[ $i -le $# ]]; then
-          num_lines="${!i}"
+        shift
+        if [[ $# -gt 0 ]]; then
+          num_lines="$1"
         else
           _show_error_ssh_server "Missing value for --lines option."
           return 1
@@ -309,18 +320,12 @@ alias ssh-srv-logs='() {
         follow_mode=true
         ;;
       --search)
-        i=$((i+1))
-        if [[ $i -le $# ]]; then
-          search_pattern="${!i}"
+        shift
+        if [[ $# -gt 0 ]]; then
+          search_pattern="$1"
         else
           _show_error_ssh_server "Missing value for --search option."
           return 1
-        fi
-        ;;
-      [0-9]*)
-        # For backward compatibility, accept a number as first argument
-        if [[ $i -eq 1 ]]; then
-          num_lines="$arg"
         fi
         ;;
       *)
@@ -328,7 +333,7 @@ alias ssh-srv-logs='() {
         return 1
         ;;
     esac
-    i=$((i+1))
+    shift
   done
 
   # Validate that num_lines is a positive integer
@@ -430,10 +435,12 @@ alias ssh-srv-logs='() {
     _show_error_ssh_server "No SSH log files found."
     return 1
   fi
-}' # View SSH server logs with follow and search options
+}
+
+alias ssh-srv-logs='_ssh_server_aliases_ssh_srv_logs' # View SSH server logs with follow and search options
 
 # Test SSH server configuration
-alias ssh-srv-test='() {
+_ssh_server_aliases_ssh_srv_test() {
   echo -e "Test SSH server configuration syntax.\nUsage:\n  ssh-srv-test [--verbose]\nOptions:\n  --verbose: Show detailed output of the test"
 
   local verbose=false
@@ -480,9 +487,11 @@ alias ssh-srv-test='() {
     echo "Use --verbose option to see detailed error information." >&2
     return 1
   fi
-}' # Test SSH server configuration syntax with verbose option
+}
 
-alias ssh-srv-help='() {
+alias ssh-srv-test='_ssh_server_aliases_ssh_srv_test' # Test SSH server configuration syntax with verbose option
+
+_ssh_server_aliases_ssh_srv_help() {
   echo -e "SSH server management aliases and functions.\nUsage:\n  ssh-srv-help\n\nAvailable commands:"
   echo "  ssh-srv-config   - View SSH server configuration file"
   echo "  ssh-srv-edit     - Edit SSH server configuration file"
@@ -490,4 +499,6 @@ alias ssh-srv-help='() {
   echo "  ssh-srv-status   - Check SSH server status"
   echo "  ssh-srv-logs     - View SSH server logs"
   echo "  ssh-srv-test     - Test SSH server configuration syntax"
-}' # Show help for SSH server management aliases
+}
+
+alias ssh-srv-help='_ssh_server_aliases_ssh_srv_help' # Show help for SSH server management aliases

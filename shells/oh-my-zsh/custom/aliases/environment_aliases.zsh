@@ -15,30 +15,24 @@ _show_info_environment_aliases() {
 # Python Virtual Environment utilities
 # -----------------------------------
 
-alias venv-create='() {
-  echo -e "Create or activate a Python virtual environment.\nUsage:\n  venv-create [env_dir:venv]"
-
-  local env_dir="${1:-venv}"
-  if [ -d "$env_dir" ]; then
-    _show_info_environment_aliases "Activating virtual environment: $env_dir"
-    if ! source "$env_dir/bin/activate"; then
-      _show_error_environment_aliases "Failed to activate virtual environment: $env_dir"
-      return 1
-    fi
-    _show_info_environment_aliases "Virtual environment activated successfully"
-  else
-    _show_info_environment_aliases "Creating virtual environment: $env_dir"
-    if ! python3 -m venv "$env_dir"; then
-      _show_error_environment_aliases "Failed to create virtual environment: $env_dir"
-      return 1
-    fi
-    if ! source "$env_dir/bin/activate"; then
-      _show_error_environment_aliases "Failed to activate new virtual environment"
-      return 1
-    fi
-    _show_info_environment_aliases "Virtual environment created and activated successfully"
+_environment_aliases_venv() {
+  local backend="$1"
+  shift
+  if [ "${1:-}" = "--help" ] || [ "${1:-}" = "-h" ]; then
+    echo "Usage: venv-create [env_dir:venv] | uv-venv [env_dir:venv]"
+    return 0
   fi
-}' # Create or activate a Python virtual environment
+  local env_dir="${1:-venv}"
+  if [ ! -d "$env_dir" ]; then
+    case "$backend" in
+      uv) uv venv "$env_dir" || return ;;
+      python) python3 -m venv "$env_dir" || return ;;
+    esac
+  fi
+  source "$env_dir/bin/activate"
+}
+
+alias venv-create='_environment_aliases_venv python' # Create or activate a Python virtual environment
 
 # Deactivate current Python virtual environment
 alias venv-exit='() {
@@ -107,33 +101,7 @@ _check_uv_installed() {
 } # Check if uv is installed
 
 # Create or activate a Python virtual environment using uv
-alias uv-venv='() {
-  echo -e "Create or activate a Python virtual environment using uv.\nUsage:\n  uv-venv [env_dir:venv]"
-
-  if ! _check_uv_installed; then
-    return 1
-  fi
-
-  local env_dir="${1:-venv}"
-  if [ -d "$env_dir" ]; then
-    _show_info_environment_aliases "Activating virtual environment: $env_dir"
-    if ! source "$env_dir/bin/activate"; then
-      _show_error_environment_aliases "Failed to activate virtual environment: $env_dir"
-      return 1
-    fi
-  else
-    _show_info_environment_aliases "Creating virtual environment using uv: $env_dir"
-    if ! uv venv "$env_dir"; then
-      _show_error_environment_aliases "Failed to create virtual environment using uv: $env_dir"
-      return 1
-    fi
-    if ! source "$env_dir/bin/activate"; then
-      _show_error_environment_aliases "Failed to activate new virtual environment"
-      return 1
-    fi
-  fi
-  _show_info_environment_aliases "Virtual environment activated successfully"
-}' # Create or activate a Python virtual environment using uv
+alias uv-venv='_environment_aliases_venv uv' # Create or activate a Python virtual environment using uv
 
 # Install packages using uv
 alias uv-install='() {

@@ -1,122 +1,93 @@
-# Description: Command cheatsheet aliases for quick reference and usage.
+# Description: Command cheatsheets, alias discovery, and terminal reload helpers.
 
-alias cs2='() {
-  local tmpfile=$(mktemp)
-  curl -sSL "Https://raw.githubusercontent.com/funnyzak/cli-cheatsheets/refs/heads/${REPO_BRANCH:-main}/cheatsheet.sh" -o "$tmpfile" && chmod +x "$tmpfile" && "$tmpfile" "$@" && rm -f "$tmpfile"
-}'
-
-alias cs='() {
-  echo -e "Command cheatsheet tool.\nUsage:\n cs [command] - View specific command usage\n cs -l - List all supported commands"
-
-  # Initialize variables with local
-  local remote_url_prefix="https://raw.githubusercontent.com/funnyzak/cli-cheatsheets/refs/heads/${REPO_BRANCH:-main}/"
-  local remote_url_prefix_cn="https://gitee.com/funnyzak/cli-cheatsheets/raw/${REPO_BRANCH:-main}/"
-  local cheatsheet_remote_url=""
-  local tmpfile=""
-
-  # Test connection to CN server with timeout to determine best URL
-  if curl -s --connect-timeout 2 "$remote_url_prefix_cn" >/dev/null 2>&1; then
-    cheatsheet_remote_url="${remote_url_prefix_cn}cheatsheet.sh"
-  else
-    cheatsheet_remote_url="${remote_url_prefix}cheatsheet.sh"
+_help_aliases_cheatsheet() (
+  local source_mode="$1" script_path remote_url
+  shift
+  local branch_name="${REPO_BRANCH:-main}"
+  local urls=("https://raw.githubusercontent.com/funnyzak/cli-cheatsheets/refs/heads/$branch_name/cheatsheet.sh")
+  if [ "$source_mode" = auto ]; then
+    urls=("https://gitee.com/funnyzak/cli-cheatsheets/raw/$branch_name/cheatsheet.sh" "${urls[@]}")
   fi
-
-  # Handle different execution modes based on arguments
-  if [ $# -eq 0 ]; then
-    tmpfile=$(mktemp)
-    if ! curl -sSL "$cheatsheet_remote_url" -o "$tmpfile"; then
-      echo >&2 "Error: Failed to download cheatsheet script from $cheatsheet_remote_url"
-      return 1
+  script_path=$(mktemp) || return
+  trap 'rm -f -- "$script_path"' EXIT
+  for remote_url in "${urls[@]}"; do
+    if curl -fsSL --connect-timeout 5 --max-time 30 "$remote_url" -o "$script_path"; then
+      chmod +x "$script_path" && "$script_path" "$@"
+      return $?
     fi
+  done
+  echo "Error: Unable to download the command cheatsheet." >&2
+  return 1
+)
 
-    chmod +x "$tmpfile"
-    if ! "$tmpfile"; then
-      echo >&2 "Error: Failed to execute cheatsheet script"
-      rm -f "$tmpfile"
-      return 1
-    fi
+alias cs='_help_aliases_cheatsheet auto' # Show a command cheatsheet, with a fallback download source
+alias cs2='_help_aliases_cheatsheet github' # Show a command cheatsheet from GitHub
 
-    # Clean up temporary file
-    rm -f "$tmpfile"
-  else
-    if ! curl -sSL "$cheatsheet_remote_url" | bash -s -- "$@"; then
-      echo >&2 "Error: Failed to execute command \"$*\" with cheatsheet script"
-      return 1
-    fi
-  fi
-}' # Shell command cheatsheet tool
-
-alias aliases-help='() {
-  # Define colors
-  local reset="\033[0m"
-  local bold="\033[1m"
-  local cyan="\033[36m"
-  local green="\033[32m"
-  local yellow="\033[33m"
-  local blue="\033[34m"
-  local magenta="\033[35m"
-  local red="\033[31m"
-
-  echo "${bold}List available aliases and their descriptions.${reset}"
-  echo "${yellow}Usage:${reset}"
-  echo "  ${green}aliases-help${reset}     - List all aliases"
-  echo "  ${green}aliases-help -v${reset}  - Show verbose output"
-
-  local aliases_dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/aliases"
-  local verbose=false
-
-  # Parse arguments
-  local OPTIND=1
-  while getopts ":v" opt; do
-    case "$opt" in
-      v) verbose=true ;;
-      \?) echo "${red}Invalid option: -$OPTARG${reset}"; return 1 ;;
+_help_aliases_help() {
+  local aliases_dir="${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}/aliases"
+  local category_filter="" verbose=false alias_file category_name description
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) echo "Usage: aliases-help [-v] [category]"; return 0 ;;
+      -v) verbose=true ;;
+      -*) echo "Error: Unknown option: $1" >&2; return 1 ;;
+      *)
+        [ -z "$category_filter" ] || { echo "Error: Expected one category filter." >&2; return 1; }
+        category_filter="$1"
+        ;;
     esac
+    shift
   done
-  shift $((OPTIND-1))
-
-  # Print verbose information if requested
-  if $verbose; then
-    echo "${blue}[DEBUG] Starting aliases-help with verbose output${reset}"
-    echo "${blue}[DEBUG] Aliases directory: $aliases_dir${reset}"
-  fi
-
-  # Check if aliases directory exists
-  if [ ! -d "$aliases_dir" ]; then
-    echo "${red}Error: Aliases directory \"$aliases_dir\" does not exist${reset}"
-    return 1
-  fi
-
-  echo ""
-  echo "${bold}${cyan}===== Available Aliases =====${reset}"
-  echo ""
-
-  # Find all alias files and process them
-  find "$aliases_dir" -type f -name "*_aliases.zsh" | sort | while read -r alias_file; do
-    if $verbose; then
-      echo "${blue}[DEBUG] Processing file: $alias_file${reset}"
+  [ -d "$aliases_dir" ] || { echo "Error: Alias directory not found: $aliases_dir" >&2; return 1; }
+  [ -z "${ZSH_VERSION:-}" ] || setopt localoptions nullglob
+  for alias_file in "$aliases_dir"/*_aliases.zsh; do
+    [ -r "$alias_file" ] || continue
+    category_name="${alias_file##*/}"
+    category_name="${category_name%_aliases.zsh}"
+    [[ "$category_name" == *"$category_filter"* ]] || continue
+    description=$(sed -n 's/^# Description: *//p' "$alias_file" | head -n 1)
+    printf '%-20s %s\n' "$category_name" "${description:-No description available}"
+    if "$verbose"; then
+      printf '  %s\n' "$alias_file"
     fi
-
-    # Get filename without path and extension
-    local basename=$(basename "$alias_file")
-    local name=${basename%_aliases.zsh}
-
-    # Read file description
-    local desc=""
-    desc=$(grep "^# Description:" "$alias_file" | head -1)
-    desc=${desc#\# Description: }
-    [ -z "$desc" ] && desc="No description available"
-
-    # Display the alias name and description
-    printf "  ${magenta}%-20s${reset} %s\n" "$name" "$desc"
+    if [ -n "$category_filter" ]; then
+      awk '/^alias [^=[:space:]]+=/ { name=$0; sub(/^alias /,"",name); sub(/=.*/,"",name); print "  " name }' "$alias_file"
+    fi
   done
+  return 0
+}
 
-  echo ""
-  echo "${yellow}\nNotes:${reset}"
-  echo "  • View specific alias definitions: ${bold}less $ZSH_CUSTOM/aliases/ALIAS_NAME_aliases.zsh${reset}"
-  echo "    For example: ${bold}less $ZSH_CUSTOM/aliases/git_aliases.zsh${reset}"
-  echo "  • ${green}Download more alias files:${reset} "
-  echo "    ${bold}curl -fsSL https://cdn.jsdelivr.net/gh/funnyzak/dotfiles@main/shells/oh-my-zsh/tools/install_omz_aliases.sh | bash -s -- --force ALIAS_FILENAME${reset}"
-  echo "    Example: ${cyan}curl -fsSL https://cdn.jsdelivr.net/gh/funnyzak/dotfiles@main/shells/oh-my-zsh/tools/install_omz_aliases.sh | bash -s -- --force git_aliases.zsh${reset}"
-  echo "  • Browse available alias files: ${blue}https://github.com/funnyzak/dotfiles/tree/main/shells/oh-my-zsh/custom/aliases${reset}"
-}' # Display all available aliases with descriptions
+alias aliases-help='_help_aliases_help' # List categories, or show commands in matching categories
+
+_help_aliases_reload() {
+  local aliases_dir="${ZSH_CUSTOM:-${ZSH:-$HOME/.oh-my-zsh}/custom}/aliases"
+  local category_name alias_file loaded_count=0
+  local alias_files=()
+  if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
+    echo "Usage: aliases-reload [category ...]"
+    return 0
+  fi
+  [ -d "$aliases_dir" ] || { echo "Error: Alias directory not found: $aliases_dir" >&2; return 1; }
+  [ -z "${ZSH_VERSION:-}" ] || setopt localoptions nullglob
+  if [ $# -eq 0 ]; then
+    alias_files=("$aliases_dir"/*_aliases.zsh)
+  else
+    for category_name in "$@"; do
+      case "$category_name" in
+        ''|*[!a-zA-Z0-9_-]*) echo "Error: Invalid alias category: $category_name" >&2; return 1 ;;
+      esac
+      alias_files+=("$aliases_dir/${category_name}_aliases.zsh")
+    done
+  fi
+  # Check every requested file before changing the current shell.
+  for alias_file in "${alias_files[@]}"; do
+    [ -r "$alias_file" ] || { echo "Error: Alias file not found: $alias_file" >&2; return 1; }
+  done
+  for alias_file in "${alias_files[@]}"; do
+    source "$alias_file" || return
+    loaded_count=$((loaded_count + 1))
+  done
+  printf 'Reloaded %s alias files.\n' "$loaded_count"
+}
+
+alias aliases-reload='_help_aliases_reload' # Reload all aliases or selected categories in the current shell

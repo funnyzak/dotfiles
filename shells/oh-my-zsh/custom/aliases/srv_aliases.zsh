@@ -12,7 +12,7 @@ alias scd="systemctl disable"   # Disable system service
 
 # Enhanced systemctl functions
 # -----------------------------
-alias sc-list='() {
+_srv_aliases_sc_list() {
   echo -e "List all running services.\nUsage:\n  sc-list [--all|-a]"
 
   if [ "$1" = "--all" ] || [ "$1" = "-a" ]; then
@@ -20,9 +20,11 @@ alias sc-list='() {
   else
     systemctl list-units --type=service --state=running
   fi
-}' # List running or all services
+}
 
-alias sc-failed='() {
+alias sc-list='_srv_aliases_sc_list' # List running or all services
+
+_srv_aliases_sc_failed() {
   echo -e "List all failed services.\nUsage:\n  sc-failed"
 
   systemctl --failed
@@ -31,7 +33,9 @@ alias sc-failed='() {
     echo "Error: Failed to retrieve failed services" >&2
     return 1
   fi
-}' # Show failed services
+}
+
+alias sc-failed='_srv_aliases_sc_failed' # Show failed services
 
 # System log shortcuts
 # -----------------------------
@@ -42,7 +46,7 @@ alias authlog="tail -f /var/log/auth.log -n 100"         # Monitor authenticatio
 
 # Enhanced log viewing functions
 # -----------------------------
-alias smartlog='() {
+_srv_aliases_smartlog() {
   echo -e "Smartly view system logs.\nUsage:\n  smartlog [log_type:system] [lines:100]"
 
   # Default values
@@ -77,60 +81,34 @@ alias smartlog='() {
       return 1
       ;;
   esac
-}' # Smart log viewer with multiple log support
+}
+
+alias smartlog='_srv_aliases_smartlog' # Smart log viewer with multiple log support
 
 # Shell management
 # -----------------------------
-alias chsh-zsh='() {
-  echo -e "Change default shell to ZSH.\nUsage:\n  chsh-zsh [username:$USER]"
-
-  local username="${1:-$USER}"
-  local zsh_path=$(which zsh)
-
-  if [ -z "$zsh_path" ]; then
-    echo "Error: ZSH not found. Please install ZSH first" >&2
-    return 1
+_srv_change_shell() {
+  local shell_name="$1" shell_path username="${2:-$USER}"
+  if [[ "$2" == -h || "$2" == --help ]]; then
+    echo "Usage: chsh-$shell_name [username:$USER]"
+    return 0
   fi
-
-  echo "Changing default shell to ZSH for user $username..."
-  sudo chsh -s "$zsh_path" "$username"
-
-  if [ $? -ne 0 ]; then
-    echo "Error: Failed to change shell to ZSH" >&2
+  shell_path=$(command -v "$shell_name") || {
+    echo "Error: $shell_name not found. Please install it first." >&2
     return 1
-  else
-    echo "Shell changed successfully to ZSH for $username"
-  fi
-}' # Change default shell to ZSH
+  }
+  sudo chsh -s "$shell_path" "$username"
+}
 
-alias chsh-bash='() {
-  echo -e "Change default shell to Bash.\nUsage:\n  chsh-bash [username:$USER]"
-
-  local username="${1:-$USER}"
-  local bash_path=$(which bash)
-
-  if [ -z "$bash_path" ]; then
-    echo "Error: Bash not found" >&2
-    return 1
-  fi
-
-  echo "Changing default shell to Bash for user $username..."
-  sudo chsh -s "$bash_path" "$username"
-
-  if [ $? -ne 0 ]; then
-    echo "Error: Failed to change shell to Bash" >&2
-    return 1
-  else
-    echo "Shell changed successfully to Bash for $username"
-  fi
-}' # Change default shell to Bash
+alias chsh-zsh='_srv_change_shell zsh' # Change default shell to Zsh
+alias chsh-bash='_srv_change_shell bash' # Change default shell to Bash
 
 # Process management
 # -----------------------------
 
 
 
-alias kill-pid='() {
+_srv_aliases_kill_pid() {
   echo -e "Kill process by PID.\nUsage:\n  kill-pid <pid_number>"
 
   if [ -z "$1" ]; then
@@ -154,9 +132,11 @@ alias kill-pid='() {
     echo "Error: Failed to kill process $pid" >&2
     return 1
   fi
-}' # Kill process by PID
+}
 
-alias srv-overview='() {
+alias kill-pid='_srv_aliases_kill_pid' # Kill process by PID
+
+_srv_aliases_srv_overview() {
   echo -e "Show system overview.\nUsage:\n  srv-overview"
 
   echo "=== System Info ==="
@@ -187,9 +167,11 @@ alias srv-overview='() {
 
   echo "=== Load Average ==="
   uptime
-}' # Show system overview
+}
 
-alias srv-clean-system='() {
+alias srv-overview='_srv_aliases_srv_overview' # Show system overview
+
+_srv_aliases_srv_clean_system() {
   echo -e "Clean system caches and temporary files.\nUsage:\n  srv-clean-system [--thorough|-t]"
 
   local thorough=0
@@ -241,9 +223,11 @@ alias srv-clean-system='() {
   sudo find /tmp -type f -mtime +10 -delete 2>/dev/null
 
   echo "=== System cleaning complete ==="
-}' # Clean system caches and temp files
+}
 
-alias srv-backup-config='() {
+alias srv-clean-system='_srv_aliases_srv_clean_system' # Clean system caches and temp files
+
+_srv_aliases_srv_backup_config() {
   echo -e "Backup system configuration files.\nUsage:\n  srv-backup-config [destination:~/backups]"
 
   local destination="${1:-$HOME/backups}"
@@ -261,7 +245,7 @@ alias srv-backup-config='() {
     sudo tar czf "$backup_file" /etc 2>/dev/null
 
     if [ $? -ne 0 ]; then
-      echo "Warning: Some files couldn"t be backed up (permission issues)" >&2
+      echo "Warning: Some files couldn't be backed up (permission issues)" >&2
     fi
 
     # Fix permissions
@@ -274,11 +258,13 @@ alias srv-backup-config='() {
   fi
 
   echo "Backup completed: $backup_file"
-}' # Backup system configuration files
+}
+
+alias srv-backup-config='_srv_aliases_srv_backup_config' # Backup system configuration files
 
 # Time synchronization
 # -----------------------------
-alias srv-sync-time='() {
+_srv_aliases_srv_sync_time() {
   echo -e "Synchronize system time with NTP servers.\nUsage:\n  srv-sync-time [ntp_server:pool.ntp.org]"
 
   local ntp_server="${1:-pool.ntp.org}"
@@ -352,9 +338,11 @@ alias srv-sync-time='() {
 
   echo "System time synchronized successfully with $ntp_server"
   echo "Current system time: $(date)"
-}' # Synchronize system time with NTP servers
+}
 
-alias srv-fix-locale='() {
+alias srv-sync-time='_srv_aliases_srv_sync_time' # Synchronize system time with NTP servers
+
+_srv_aliases_srv_fix_locale() {
   echo -e "Check and fix system locale settings.\nUsage:\n  srv-fix-locale [options] [target_locale:en_US.UTF-8]\nOptions:\n  --auto|-a       Auto-fix without prompting\n  --list|-l       List available locales\n  --test|-t       Test mode (no changes)\n  --verbose|-v    Verbose output"
 
   # Parse arguments
@@ -608,11 +596,13 @@ alias srv-fix-locale='() {
       echo "Note: Some applications may require restart to recognize the new locale settings."
     fi
   fi
-}' # Check and fix system locale settings
+}
+
+alias srv-fix-locale='_srv_aliases_srv_fix_locale' # Check and fix system locale settings
 
 # Process management with enhanced killing options
 # -----------------------------
-alias kill-ports='() {
+_srv_aliases_kill_ports() {
   echo -e "Kill processes using specific ports.\nUsage:\n  kill-ports <port1> [port2] [port3] ..."
   echo "Example:"
   echo "  kill-ports 8080 3000 5000"
@@ -689,9 +679,11 @@ alias kill-ports='() {
   if [ $error -eq 1 ] && [ $success -eq 0 ]; then
     return 1
   fi
-}' # Kill processes using specific ports
+}
 
-alias kill-keyword='() {
+alias kill-ports='_srv_aliases_kill_ports' # Kill processes using specific ports
+
+_srv_aliases_kill_keyword() {
   echo -e "Kill processes matching a keyword.\nUsage:\n  kill-keyword <search_keyword> [--force|-f] [--interactive|-i]"
   echo "Options:"
   echo "  --force, -f       Force kill (SIGKILL)"
@@ -825,9 +817,11 @@ alias kill-keyword='() {
       fi
     done
   fi
-}' # Kill processes matching a keyword
+}
 
-alias list-ports='() {
+alias kill-keyword='_srv_aliases_kill_keyword' # Kill processes matching a keyword
+
+_srv_aliases_list_ports() {
   echo -e "List network ports and processes using them.\nUsage:\n  list-ports [port_number] [--all|-a] [--tcp|-t] [--udp|-u] [--listening|-l] [--verbose|-v]"
   echo "Options:"
   echo "  --all, -a         Show all ports (default: listening ports only)"
@@ -1010,11 +1004,15 @@ alias list-ports='() {
 
   echo ""
   echo "Port listing complete."
-}' # List network ports and processes using them
+}
 
-alias srv-frpc='() {
+alias list-ports='_srv_aliases_list_ports' # List network ports and processes using them
+
+_srv_aliases_srv_frpc() {
   curl -sSL https://gitee.com/funnyzak/frpc/raw/main/frpc.sh | bash -s "$@"
-}'
+}
+
+alias srv-frpc='_srv_aliases_srv_frpc'
 
 
 # Other useful aliases
@@ -1022,7 +1020,7 @@ alias disable-welcome="sudo chmod -x /etc/update-motd.d/*" # Disable welcome mes
 
 # User management for deployment
 # -----------------------------
-alias srv-create-deploy='() {
+_srv_aliases_srv_create_deploy() {
   echo -e "Create a deployment user with proper permissions.\nUsage:\n  srv-create-deploy <username> [group_name:username] [deploy_dir:/var/www/username] [--shell|-s] [--no-password|-n]"
   echo -e "Options:"
   echo -e "  --shell, -s         Allow shell access (default: no shell access)"
@@ -1162,11 +1160,13 @@ alias srv-create-deploy='() {
     echo "   sudo chmod 700 ${home_dir}/.ssh"
     echo "   sudo chmod 600 ${home_dir}/.ssh/authorized_keys"
   fi
-}' #}' # Create a deployment user with proper permissions
+}
+
+alias srv-create-deploy='_srv_aliases_srv_create_deploy' #}' # Create a deployment user with proper permissions
 
 
 # Help function for server aliases
-alias srv-help='() {
+_srv_aliases_srv_help() {
   echo "Server Management Aliases Help"
   echo "=========================="
   echo "Available commands:"
@@ -1211,4 +1211,6 @@ alias srv-help='() {
   echo "  srv-sync-time         - Synchronize system time with NTP servers"
   echo "  srv-fix-locale        - Check and fix system locale settings"
   echo "  srv-help              - Display this help message"
-}' # Display help for server management aliases
+}
+
+alias srv-help='_srv_aliases_srv_help' # Display help for server management aliases

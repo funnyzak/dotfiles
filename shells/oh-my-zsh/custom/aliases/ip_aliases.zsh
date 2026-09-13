@@ -344,7 +344,7 @@ _is_special_use_ipv4_ip_aliases() {
 # IP Information and Query Functions
 ### --- ###
 
-alias ip-myip='() {
+_ip_aliases_ip_myip() {
   if _maybe_show_usage_ip_aliases "$1" "Get your public IP address.\nUsage:\n ip-myip [service:auto]\n ip-myip --service <auto|ipinfo|ipify|ifconfig|aws|icanhazip>\nServices: auto, ipinfo, ipify, ifconfig, aws, icanhazip\nExamples:\n ip-myip\n ip-myip ipify\n ip-myip --service ifconfig"; then
     return 0
   fi
@@ -379,9 +379,11 @@ alias ip-myip='() {
   fi
 
   printf "%s\n" "$result"
-}' # Get your public IP address from various services
+}
 
-alias ip-info='() {
+alias ip-myip='_ip_aliases_ip_myip' # Get your public IP address from various services
+
+_ip_aliases_ip_info() {
   if _maybe_show_usage_ip_aliases "$1" "Get detailed IP information.\nUsage:\n ip-info [ip_address:current] [--json]\nExamples:\n ip-info\n ip-info 8.8.8.8\n ip-info --json 1.1.1.1"; then
     return 0
   fi
@@ -422,9 +424,11 @@ alias ip-info='() {
   else
     _pretty_print_json_ip_aliases "$result"
   fi
-}' # Get detailed IP information including location, ISP, and organization
+}
 
-alias ip-geolocate='() {
+alias ip-info='_ip_aliases_ip_info' # Get detailed IP information including location, ISP, and organization
+
+_ip_aliases_ip_geolocate() {
   if _maybe_show_usage_ip_aliases "$1" "Get geolocation information for an IP address.\nUsage:\n ip-geolocate [ip_address:current]\nExamples:\n ip-geolocate\n ip-geolocate 8.8.8.8"; then
     return 0
   fi
@@ -450,9 +454,11 @@ alias ip-geolocate='() {
   _print_named_value_ip_aliases "Organization" "$(_extract_json_string_field_ip_aliases "$result" "org")"
   _print_named_value_ip_aliases "Timezone" "$(_extract_json_string_field_ip_aliases "$result" "timezone")"
   _print_named_value_ip_aliases "Postal" "$(_extract_json_string_field_ip_aliases "$result" "postal")"
-}' # Get geolocation information for IP addresses
+}
 
-alias ip-whois='() {
+alias ip-geolocate='_ip_aliases_ip_geolocate' # Get geolocation information for IP addresses
+
+_ip_aliases_ip_whois() {
   if _maybe_show_usage_ip_aliases "$1" "Get WHOIS information for an IP address.\nUsage:\n ip-whois <ip_address>\nExample:\n ip-whois 8.8.8.8"; then
     return 0
   fi
@@ -477,12 +483,14 @@ alias ip-whois='() {
     _show_error_ip_aliases "Failed to retrieve WHOIS information for $target_ip."
     return 1
   fi
-}' # Get WHOIS information for an IP address
+}
+
+alias ip-whois='_ip_aliases_ip_whois' # Get WHOIS information for an IP address
 
 # CIDR and Subnet Calculation Functions
 ### --- ###
 
-alias ip-cidr-info='() {
+_ip_aliases_ip_cidr_info() {
   if _maybe_show_usage_ip_aliases "$1" "Get detailed information about a CIDR block.\nUsage:\n ip-cidr-info <cidr_notation>\nExamples:\n ip-cidr-info 192.168.1.0/24\n ip-cidr-info 10.0.0.0/8"; then
     return 0
   fi
@@ -531,9 +539,11 @@ alias ip-cidr-info='() {
   echo "Total Hosts: $total_hosts"
   echo "Usable Hosts: $usable_hosts"
   echo "Prefix Length: /$prefix_length"
-}' # Get detailed information about a CIDR block
+}
 
-alias ip-subnet-calc='() {
+alias ip-cidr-info='_ip_aliases_ip_cidr_info' # Get detailed information about a CIDR block
+
+_ip_aliases_ip_subnet_calc() {
   if _maybe_show_usage_ip_aliases "$1" "Calculate subnet information from IP and subnet mask.\nUsage:\n ip-subnet-calc <ip_address> <subnet_mask>\nExamples:\n ip-subnet-calc 192.168.1.100 255.255.255.0\n ip-subnet-calc 10.0.0.50 255.0.0.0"; then
     return 0
   fi
@@ -591,9 +601,11 @@ alias ip-subnet-calc='() {
   echo "Last Usable IP: $last_usable"
   echo "Total Hosts: $total_hosts"
   echo "Usable Hosts: $usable_hosts"
-}' # Calculate subnet information from IP and subnet mask
+}
 
-alias ip-cidr-contains='() {
+alias ip-subnet-calc='_ip_aliases_ip_subnet_calc' # Calculate subnet information from IP and subnet mask
+
+_ip_aliases_ip_cidr_contains() {
   if _maybe_show_usage_ip_aliases "$1" "Check if an IP address is within a CIDR block.\nUsage:\n ip-cidr-contains <cidr_block> <ip_address>\nExamples:\n ip-cidr-contains 192.168.1.0/24 192.168.1.100\n ip-cidr-contains 10.0.0.0/8 10.5.5.5"; then
     return 0
   fi
@@ -632,9 +644,11 @@ alias ip-cidr-contains='() {
     echo "NO: $test_ip is NOT within the CIDR block $cidr"
     return 1
   fi
-}' # Check if an IP address is within a CIDR block
+}
 
-alias ip-cidr-split='() {
+alias ip-cidr-contains='_ip_aliases_ip_cidr_contains' # Check if an IP address is within a CIDR block
+
+_ip_aliases_ip_cidr_split() {
   if _maybe_show_usage_ip_aliases "$1" "Split a CIDR block into smaller subnets.\nUsage:\n ip-cidr-split <cidr_block> <new_prefix_length>\nExamples:\n ip-cidr-split 192.168.1.0/24 26\n ip-cidr-split 10.0.0.0/16 24"; then
     return 0
   fi
@@ -687,12 +701,14 @@ alias ip-cidr-split='() {
     current_network=$((current_network + subnet_size))
     count=$((count + 1))
   done
-}' # Split a CIDR block into smaller subnets
+}
+
+alias ip-cidr-split='_ip_aliases_ip_cidr_split' # Split a CIDR block into smaller subnets
 
 # IP Conversion and Utility Functions
 ### --- ###
 
-alias ip-to-decimal='() {
+_ip_aliases_ip_to_decimal() {
   if _maybe_show_usage_ip_aliases "$1" "Convert IP address to decimal format.\nUsage:\n ip-to-decimal <ip_address>\nExamples:\n ip-to-decimal 192.168.1.1\n ip-to-decimal 8.8.8.8"; then
     return 0
   fi
@@ -711,9 +727,11 @@ alias ip-to-decimal='() {
 
   local decimal=$(_ip_to_decimal_ip_aliases "$ip_addr")
   echo "$ip_addr = $decimal"
-}' # Convert IP address to decimal format
+}
 
-alias ip-from-decimal='() {
+alias ip-to-decimal='_ip_aliases_ip_to_decimal' # Convert IP address to decimal format
+
+_ip_aliases_ip_from_decimal() {
   if _maybe_show_usage_ip_aliases "$1" "Convert decimal number to IP address format.\nUsage:\n ip-from-decimal <decimal_number>\nExamples:\n ip-from-decimal 3232235777\n ip-from-decimal 134744072"; then
     return 0
   fi
@@ -737,9 +755,11 @@ alias ip-from-decimal='() {
 
   local ip_addr=$(_decimal_to_ip_ip_aliases "$decimal")
   echo "$decimal = $ip_addr"
-}' # Convert decimal number to IP address format
+}
 
-alias ip-to-binary='() {
+alias ip-from-decimal='_ip_aliases_ip_from_decimal' # Convert decimal number to IP address format
+
+_ip_aliases_ip_to_binary() {
   if _maybe_show_usage_ip_aliases "$1" "Convert IP address to binary format.\nUsage:\n ip-to-binary <ip_address>\nExamples:\n ip-to-binary 192.168.1.1\n ip-to-binary 255.255.255.0"; then
     return 0
   fi
@@ -787,9 +807,11 @@ alias ip-to-binary='() {
   done
 
   echo "$ip_addr = $binary_result"
-}' # Convert IP address to binary format
+}
 
-alias ip-range-list='() {
+alias ip-to-binary='_ip_aliases_ip_to_binary' # Convert IP address to binary format
+
+_ip_aliases_ip_range_list() {
   if _maybe_show_usage_ip_aliases "$1" "List all IP addresses in a given range.\nUsage:\n ip-range-list <start_ip> <end_ip>\nExamples:\n ip-range-list 192.168.1.1 192.168.1.10\n ip-range-list 10.0.0.1 10.0.0.5"; then
     return 0
   fi
@@ -838,9 +860,11 @@ alias ip-range-list='() {
     echo "$current_ip"
     current_decimal=$((current_decimal + 1))
   done
-}' # List all IP addresses in a given range
+}
 
-alias ip-random='() {
+alias ip-range-list='_ip_aliases_ip_range_list' # List all IP addresses in a given range
+
+_ip_aliases_ip_random() {
   if _maybe_show_usage_ip_aliases "$1" "Generate random IP addresses.\nUsage:\n ip-random [count:1] [class:any]\nClasses: a, b, c, private, public, any\nExamples:\n ip-random\n ip-random 5\n ip-random 3 private\n ip-random 10 public"; then
     return 0
   fi
@@ -936,12 +960,14 @@ alias ip-random='() {
     echo "$octet1.$octet2.$octet3.$octet4"
     i=$((i + 1))
   done
-}' # Generate random IP addresses
+}
+
+alias ip-random='_ip_aliases_ip_random' # Generate random IP addresses
 
 # IP Validation and Testing Functions
 ### --- ###
 
-alias ip-validate='() {
+_ip_aliases_ip_validate() {
   if _maybe_show_usage_ip_aliases "$1" "Validate IP address format.\nUsage:\n ip-validate <ip_address>\nExamples:\n ip-validate 192.168.1.1\n ip-validate 256.1.1.1"; then
     return 0
   fi
@@ -960,9 +986,11 @@ alias ip-validate='() {
     echo "INVALID: $ip_addr is not a valid IP address"
     return 1
   fi
-}' # Validate IP address format
+}
 
-alias ip-ping='() {
+alias ip-validate='_ip_aliases_ip_validate' # Validate IP address format
+
+_ip_aliases_ip_ping() {
   if _maybe_show_usage_ip_aliases "$1" "Ping an IP address with customizable options.\nUsage:\n ip-ping <ip_address> [count:4] [interval:1]\nExamples:\n ip-ping 8.8.8.8\n ip-ping 192.168.1.1 10\n ip-ping 1.1.1.1 5 2"; then
     return 0
   fi
@@ -1003,12 +1031,14 @@ alias ip-ping='() {
     _show_error_ip_aliases "Ping to $target_ip failed. Check the IP address and network connectivity."
     return 1
   fi
-}' # Ping an IP address with customizable options
+}
+
+alias ip-ping='_ip_aliases_ip_ping' # Ping an IP address with customizable options
 
 # IP Help Function
 ### --- ###
 
-alias ip-help='() {
+_ip_aliases_ip_help() {
   echo "IP Aliases Help - Available Commands:"
   echo ""
   echo "IP Information and Query:"
@@ -1042,4 +1072,6 @@ alias ip-help='() {
   echo "  ip-cidr-info 192.168.1.0/24 - Analyze subnet"
   echo "  ip-random 5 private         - Generate 5 private IPs"
   echo "  ip-ping 8.8.8.8 10 2        - Ping Google DNS 10 times, 2s interval"
-}' # Display help information for all IP aliases
+}
+
+alias ip-help='_ip_aliases_ip_help' # Display help information for all IP aliases

@@ -166,19 +166,32 @@ _bria_generate_output_filename() {
 # Background Operations
 # -------------------
 
-alias bria-bg-remove='() {
-  echo -e "Remove background from an image.\nUsage:\n bria-bg-remove <image_path_or_url> [output_path]\n\nExamples:\n bria-bg-remove photo.jpg\n -> Creates photo_background_remove.jpg with transparent background\n\n bria-bg-remove https://example.com/image.png output.png\n -> Downloads image, removes background and saves as output.png\n"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing required parameter - image path or URL" >&2
-    return 1
+_bria_aliases_edit() {
+  local operation="${1:-}"
+  if [ $# -lt 2 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ] || [ "$2" = "-h" ] || [ "$2" = "--help" ]; then
+    echo "Usage: bria-edit <remove-bg|blur-bg|erase-fg|crop> <image_path_or_url> [output_path]"
+    [ "$1" = "-h" ] || [ "$1" = "--help" ] || [ "$2" = "-h" ] || [ "$2" = "--help" ]
+    return $?
   fi
-
+  shift
+  local endpoint
+  case "$operation" in
+    remove-bg) endpoint="background/remove" ;;
+    blur-bg) endpoint="background/blur" ;;
+    erase-fg) endpoint="erase_foreground" ;;
+    crop) endpoint="crop" ;;
+    *) echo "Error: Unknown image operation: $operation" >&2; return 1 ;;
+  esac
   _bria_check_token || return 1
   _bria_check_dependencies || return 1
+  _bria_process_and_download "$endpoint" "$1" "${2:-}"
+}
+alias bria-edit='_bria_aliases_edit' # Apply background or crop operations
 
-  _bria_process_and_download "background/remove" "$1" "$2"
-}' # Remove background from image
+_bria_aliases_bria_bg_remove() {
+  _bria_aliases_edit remove-bg "$@"
+}
+alias bria-bg-remove='_bria_aliases_bria_bg_remove' # Apply remove-bg to an image
 
 alias bria-batch-bg-remove='() {
   echo -e "Remove background from multiple images in a directory.\nUsage:\n bria-batch-bg-remove <directory_path> [file_extension:jpg]\n\nExamples:\n bria-batch-bg-remove ./photos jpg\n -> Removes background from all jpg files in ./photos directory\n -> Saves results in ./photos/bg_removed/ directory\n\n bria-batch-bg-remove ./product_images png\n -> Processes all png files in ./product_images directory"
@@ -319,31 +332,15 @@ alias bria-bg-replace='() {
   fi
 }' # Replace background with generated content
 
-alias bria-bg-blur='() {
-  echo -e "Blur background in an image.\nUsage:\n bria-bg-blur <image_path_or_url> [output_path]\n\nExamples:\n bria-bg-blur portrait.jpg\n -> Blurs the background while preserving the subject, saves as portrait_background_blur.jpg\n\n bria-bg-blur https://example.com/photo.png blurred.png\n -> Downloads image, blurs background and saves as blurred.png\n"
+_bria_aliases_bria_bg_blur() {
+  _bria_aliases_edit blur-bg "$@"
+}
+alias bria-bg-blur='_bria_aliases_bria_bg_blur' # Apply blur-bg to an image
 
-  if [ -z "$1" ]; then
-    echo "Error: Missing required parameter - image path or URL" >&2
-    return 1
-  fi
-
-  _bria_check_token || return 1
-  _bria_check_dependencies || return 1
-  _bria_process_and_download "background/blur" "$1" "$2"
-}' # Blur image background
-
-alias bria-erase-fg='() {
-  echo -e "Erase foreground from an image.\nUsage:\n bria-erase-fg <image_path_or_url> [output_path]\n\nExamples:\n bria-erase-fg scene.jpg\n -> Removes foreground objects, saves as scene_erase_foreground.jpg\n\n bria-erase-fg photo.png bg_only.png\n -> Erases foreground objects and saves just the background as bg_only.png\n"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing required parameter - image path or URL" >&2
-    return 1
-  fi
-
-  _bria_check_token || return 1
-  _bria_check_dependencies || return 1
-  _bria_process_and_download "erase_foreground" "$1" "$2"
-}' # Erase foreground from image
+_bria_aliases_bria_erase_fg() {
+  _bria_aliases_edit erase-fg "$@"
+}
+alias bria-erase-fg='_bria_aliases_bria_erase_fg' # Apply erase-fg to an image
 
 # Image Editing Operations
 # -----------------------
@@ -812,18 +809,10 @@ alias bria-increase-res='() {
 # Advanced Image Processing Operations
 # -------------------------------
 
-alias bria-auto-crop='() {
-  echo -e "Automatically crop image with AI.\nUsage:\n bria-auto-crop <image_path_or_url> [output_path]\n\nExamples:\n bria-auto-crop photo.jpg\n -> Intelligently identifies the best composition and crops the image\n -> Saves as photo_crop.jpg\n\n bria-auto-crop https://example.com/image.png cropped.png\n -> Downloads image, intelligently crops it and saves as cropped.png\n"
-
-  if [ -z "$1" ]; then
-    echo "Error: Missing required parameter - image path or URL" >&2
-    return 1
-  fi
-
-  _bria_check_token || return 1
-  _bria_check_dependencies || return 1
-  _bria_process_and_download "crop" "$1" "$2"
-}' # Automatically crop image using AI
+_bria_aliases_bria_auto_crop() {
+  _bria_aliases_edit crop "$@"
+}
+alias bria-auto-crop='_bria_aliases_bria_auto_crop' # Apply crop to an image
 
 alias bria-gen-mask='() {
   echo -e "Generate masks for objects in image.\nUsage:\n bria-gen-mask <image_path_or_url> [output_path]\n\nExamples:\n bria-gen-mask photo.jpg\n -> Identifies all objects in the image and creates individual masks for each\n -> Saves masks as a ZIP file at photo_masks.zip\n\n bria-gen-mask https://example.com/image.jpg objects_masks.zip\n -> Processes the online image and saves object masks to objects_masks.zip\n"
@@ -1068,6 +1057,7 @@ alias bria-vid-bg-remove='() {
 alias bria-help='() {
   echo -e "Bria AI Image & Video Editing API Aliases\n======================================"
   echo -e "\nBackground Operations:"
+  echo "  bria-edit           - Apply remove-bg, blur-bg, erase-fg, or crop"
   echo -e "  bria-bg-remove      - Remove background from an image"
   echo -e "  bria-bg-replace     - Replace background with generated content"
   echo -e "  bria-bg-blur        - Blur background in an image"

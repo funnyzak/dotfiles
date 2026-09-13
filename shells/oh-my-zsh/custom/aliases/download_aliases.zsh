@@ -78,14 +78,14 @@ _check_integrity_download_aliases() {
 
 _extract_file_download_aliases() {
   local file="$1"
-  local target_dir="${2:-$(dirname $file)}"
+  local target_dir="${2:-$(dirname "$file")}"
 
   if [ ! -f "$file" ]; then
     _show_error_download_aliases "Error: File \"$file\" not found."
     return 1
   fi
 
-  # Create target directory if it doesn"t exist
+  # Create target directory if it doesn't exist
   if [ ! -d "$target_dir" ]; then
     mkdir -p "$target_dir" || {
       _show_error_download_aliases "Error: Failed to create directory $target_dir."
@@ -150,7 +150,9 @@ _extract_file_download_aliases() {
 }
 
 # Single file download
-alias dl-file='() {
+_download_file() {
+  local resume="$1"
+  shift
   if ! _check_command_download_aliases curl; then
     return 1
   fi
@@ -161,7 +163,7 @@ alias dl-file='() {
     return 0
   fi
 
-  local url="$1"
+  local url="$1" header
   shift
 
   # Default values
@@ -177,6 +179,11 @@ alias dl-file='() {
 
   # Parse options
   while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -o|--output|-r|--retries|-l|--limit|-H|--header|-v|--verify)
+        [[ $# -ge 2 && -n "$2" ]] || { _show_error_download_aliases "Missing value for $1"; return 1; }
+        ;;
+    esac
     case "$1" in
       -o|--output)
         output_path="$2"
@@ -218,7 +225,7 @@ alias dl-file='() {
     output_path="$(basename "$url")"
   fi
 
-  # Create directory if it doesn"t exist
+  # Create directory if it doesn't exist
   local dir_path=$(dirname "$output_path")
   if [ ! -d "$dir_path" ] && [ "$dir_path" != "." ]; then
     if ! mkdir -p "$dir_path"; then
@@ -236,6 +243,8 @@ alias dl-file='() {
 
   # Prepare curl command
   local curl_opts=("-L" "-o" "$output_path" "--retry" "$retries")
+
+  [[ "$resume" == yes ]] && curl_opts+=(-C -)
 
   # Add limit speed option
   if [ -n "$limit_speed" ]; then
@@ -265,10 +274,10 @@ alias dl-file='() {
     curl "${curl_opts[@]}" "$url"
   fi
 
-  local status=$?
-  if [ $status -ne 0 ]; then
+  local exit_code=$?
+  if [ $exit_code -ne 0 ]; then
     _show_error_download_aliases "Download failed. Check the URL and your internet connection."
-    [ $log_enabled = true ] && echo "Download failed with status $status at $(date)" >> "$log_file"
+    [ $log_enabled = true ] && echo "Download failed with status $exit_code at $(date)" >> "$log_file"
     return 1
   fi
 
@@ -302,10 +311,12 @@ alias dl-file='() {
   fi
 
   return 0
-}' # Download a single file with options
+}
+
+alias dl-file='_download_file no' # Download a single file with options
 
 # Batch download from a list of URLs
-alias dl-batch='() {
+_download_aliases_dl_batch() {
   if ! _check_command_download_aliases curl; then
     return 1
   fi
@@ -388,7 +399,7 @@ alias dl-batch='() {
     esac
   done
 
-  # Create output directory if it doesn"t exist
+  # Create output directory if it doesn't exist
   if [ ! -d "$output_dir" ]; then
     if ! mkdir -p "$output_dir"; then
       _show_error_download_aliases "Failed to create directory: $output_dir"
@@ -520,165 +531,15 @@ alias dl-batch='() {
   fi
 
   return 0
-}' # Batch download multiple files from a list of URLs
+}
+
+alias dl-batch='_download_aliases_dl_batch' # Batch download multiple files from a list of URLs
 
 # Download from URL with options to resume downloads
-alias dl-resume='() {
-  if ! _check_command_download_aliases curl; then
-    return 1
-  fi
-
-  # Parse usage and help
-  if [ $# -eq 0 ] || [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
-    echo -e "Download a file with resume capability.\nUsage:\n dl-resume <url:required> [options]\n\nOptions:\n  -o, --output PATH      : Output path (default: derived from URL)\n  -r, --retries N        : Number of retries (default: 3)\n  -l, --limit SPEED      : Limit download speed (e.g., 1m = 1MB/s)\n  -a, --auto-extract     : Auto extract archive after download\n  -L, --log              : Log download progress to file\n  -H, --header HEADER    : Add custom header (can be used multiple times)\n  -v, --verify HASH:TYPE : Verify file integrity (TYPE: md5, sha1, sha256)\n  -h, --help             : Show this help message\n\nExamples:\n  dl-resume https://example.com/large-file.zip\n  dl-resume https://example.com/large-file.zip -o ~/Downloads/myfile.zip -r 5 -l 1m\n  dl-resume https://example.com/large-file.zip -a -H \"Authorization: Bearer token\""
-    return 0
-  fi
-
-  local url="$1"
-  shift
-
-  # Default values
-  local output_path=""
-  local retries=3
-  local limit_speed=""
-  local auto_extract=false
-  local log_enabled=false
-  local log_file=""
-  local headers=()
-  local verify_hash=""
-  local verify_type=""
-
-  # Parse options (same as dl-file)
-  while [[ $# -gt 0 ]]; do
-    case "$1" in
-      -o|--output)
-        output_path="$2"
-        shift 2
-        ;;
-      -r|--retries)
-        retries="$2"
-        shift 2
-        ;;
-      -l|--limit)
-        limit_speed="$2"
-        shift 2
-        ;;
-      -a|--auto-extract)
-        auto_extract=true
-        shift
-        ;;
-      -L|--log)
-        log_enabled=true
-        shift
-        ;;
-      -H|--header)
-        headers+=("$2")
-        shift 2
-        ;;
-      -v|--verify)
-        IFS=":" read -r verify_hash verify_type <<< "$2"
-        shift 2
-        ;;
-      *)
-        _show_error_download_aliases "Error: Unknown option \"$1\""
-        return 1
-        ;;
-    esac
-  done
-
-  # Determine output path if not provided
-  if [ -z "$output_path" ]; then
-    output_path="$(basename "$url")"
-  fi
-
-  # Create directory if it doesn"t exist
-  local dir_path=$(dirname "$output_path")
-  if [ ! -d "$dir_path" ] && [ "$dir_path" != "." ]; then
-    if ! mkdir -p "$dir_path"; then
-      _show_error_download_aliases "Failed to create directory: $dir_path"
-      return 1
-    fi
-  fi
-
-  # Set up logging
-  if $log_enabled; then
-    log_file="${output_path}.log"
-    echo "Download started at $(date)" > "$log_file"
-    echo "URL: $url" >> "$log_file"
-  fi
-
-  # Prepare curl command with resume
-  local curl_opts=("-L" "-C" "-" "-o" "$output_path" "--retry" "$retries")
-
-  # Add limit speed option
-  if [ -n "$limit_speed" ]; then
-    curl_opts+=("--limit-rate" "$limit_speed")
-    [ $log_enabled = true ] && echo "Speed limit: $limit_speed" >> "$log_file"
-  fi
-
-  # Add headers
-  for header in "${headers[@]}"; do
-    curl_opts+=("-H" "$header")
-    [ $log_enabled = true ] && echo "Header: $header" >> "$log_file"
-  fi
-
-  # Download progress settings
-  if [ -t 1 ]; then  # If terminal is interactive
-    curl_opts+=("--progress-bar")
-  else
-    curl_opts+=("-s")
-  fi
-
-  echo "Downloading from $url to $output_path (with resume capability)..."
-
-  # Run the download
-  if $log_enabled; then
-    curl "${curl_opts[@]}" "$url" 2>> "$log_file"
-  else
-    curl "${curl_opts[@]}" "$url"
-  fi
-
-  local status=$?
-  if [ $status -ne 0 ]; then
-    _show_error_download_aliases "Download failed. Check the URL and your internet connection."
-    [ $log_enabled = true ] && echo "Download failed with status $status at $(date)" >> "$log_file"
-    return 1
-  fi
-
-  echo "Download complete: $output_path"
-  [ $log_enabled = true ] && echo "Download completed successfully at $(date)" >> "$log_file"
-
-  # Verify file integrity if requested (same as dl-file)
-  if [ -n "$verify_hash" ] && [ -n "$verify_type" ]; then
-    echo "Verifying file integrity using $verify_type hash..."
-    [ $log_enabled = true ] && echo "Verifying file integrity using $verify_type hash..." >> "$log_file"
-
-    if ! _check_integrity_download_aliases "$output_path" "$verify_type" "$verify_hash"; then
-      [ $log_enabled = true ] && echo "Integrity verification failed" >> "$log_file"
-      return 1
-    fi
-
-    [ $log_enabled = true ] && echo "Integrity verification passed" >> "$log_file"
-  fi
-
-  # Auto extract if requested (same as dl-file)
-  if $auto_extract; then
-    echo "Auto-extracting downloaded file..."
-    [ $log_enabled = true ] && echo "Auto-extracting downloaded file..." >> "$log_file"
-
-    if ! _extract_file_download_aliases "$output_path"; then
-      [ $log_enabled = true ] && echo "Extraction failed" >> "$log_file"
-      return 1
-    fi
-
-    [ $log_enabled = true ] && echo "Extraction completed successfully" >> "$log_file"
-  fi
-
-  return 0
-}' # Download a file with resume capability
+alias dl-resume='_download_file yes' # Download a file with resume capability
 
 # Mirror an entire website for offline viewing
-alias dl-mirror='() {
+_download_aliases_dl_mirror() {
   if ! _check_command_download_aliases wget; then
     return 1
   fi
@@ -729,7 +590,7 @@ alias dl-mirror='() {
     esac
   done
 
-  # Create output directory if it doesn"t exist
+  # Create output directory if it doesn't exist
   if [ ! -d "$output_dir" ]; then
     if ! mkdir -p "$output_dir"; then
       _show_error_download_aliases "Failed to create directory: $output_dir"
@@ -764,18 +625,20 @@ alias dl-mirror='() {
   echo "Mirroring website $url to $output_dir (depth: $depth)..."
   wget "${wget_opts[@]}" "$url"
 
-  local status=$?
-  if [ $status -ne 0 ]; then
+  local exit_code=$?
+  if [ $exit_code -ne 0 ]; then
     _show_error_download_aliases "Website mirroring failed."
     return 1
   fi
 
   echo "Website mirroring complete: $output_dir"
   return 0
-}' # Mirror a website for offline viewing
+}
+
+alias dl-mirror='_download_aliases_dl_mirror' # Mirror a website for offline viewing
 
 # Download and extract in one step
-alias dl-extract='() {
+_download_aliases_dl_extract() {
   if ! _check_command_download_aliases curl; then
     return 1
   fi
@@ -826,7 +689,7 @@ alias dl-extract='() {
     esac
   done
 
-  # Create output directory if it doesn"t exist
+  # Create output directory if it doesn't exist
   if [ ! -d "$output_dir" ]; then
     if ! mkdir -p "$output_dir"; then
       _show_error_download_aliases "Failed to create directory: $output_dir"
@@ -888,10 +751,12 @@ alias dl-extract='() {
 
   echo "Download and extraction complete!"
   return 0
-}' # Download and extract archive in one step
+}
+
+alias dl-extract='_download_aliases_dl_extract' # Download and extract archive in one step
 
 # Help function that lists all available download aliases
-alias dl-help='() {
+_download_aliases_dl_help() {
   echo "Download Aliases Help"
   echo "===================="
   echo ""
@@ -905,4 +770,6 @@ alias dl-help='() {
   echo "dl-help                            - Show this help message"
   echo ""
   echo "Use any command with -h or --help for detailed usage information."
-}' # Show help for download aliases
+}
+
+alias dl-help='_download_aliases_dl_help' # Show help for download aliases

@@ -75,301 +75,57 @@ _scp_find_best_key() {
 # Basic File Transfer Commands
 # --------------------------
 
-alias scp-to='() {
-  echo "Copy local file to remote host."
-  echo "Usage: scp-to <local_file_path> <remote_host> [remote_directory:~] [port:22]"
-  echo "Example: scp-to ~/document.txt user@server.com /home/user/docs 2222"
-
-  # Check if scp is installed
+# Shared transfer implementation; aliases retain their positional arguments.
+_scp_transfer() {
+  local direction="$1" kind="$2" compressed="$3"
+  shift 3
+  if [[ "$1" == -h || "$1" == --help || $# -lt 2 ]]; then
+    if [[ "$direction" == to ]]; then
+      echo "Usage: scp transfer <local_path> <remote_host> [remote_directory:~] [port:22]"
+    else
+      echo "Usage: scp transfer <remote_host> <remote_path> [local_directory:.] [port:22]"
+    fi
+    [[ $# -gt 0 && ( "$1" == -h || "$1" == --help ) ]]
+    return $?
+  fi
   _scp_check_installed || return 1
 
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide local file path and remote host."
-    return 1
-  fi
-
-  local local_file="$1"
-  local remote_host="$2"
-  local remote_dir="${3:-~}"
+  local remote_host source_path target_path local_path
   local port="${4:-22}"
-
-  # Check if local file exists
-  if [ ! -f "$local_file" ]; then
-    _scp_error "Local file does not exist: $local_file"
-    return 1
+  local scp_args=(-P "$port")
+  if [[ "$direction" == to ]]; then
+    local_path="$1"
+    remote_host="$2"
+    source_path="$local_path"
+    target_path="$remote_host:${3:-"~"}"
+    if [[ "$kind" == directory && ! -d "$local_path" || "$kind" == file && ! -f "$local_path" ]]; then
+      _scp_error "Local $kind does not exist: $local_path"
+      return 1
+    fi
+  else
+    remote_host="$1"
+    source_path="$remote_host:$2"
+    target_path="${3:-.}"
+    [[ -d "$target_path" ]] || { _scp_error "Local directory does not exist: $target_path"; return 1; }
   fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+  _scp_validate_host "$remote_host" || { _scp_error "Invalid remote host: $remote_host"; return 1; }
+  if ! [[ "$port" =~ ^[0-9]+$ ]] || [[ "$port" -lt 1 || "$port" -gt 65535 ]]; then
     _scp_error "Invalid port number: $port"
     return 1
   fi
+  [[ "$kind" == directory ]] && scp_args+=(-r)
+  [[ "$compressed" == yes ]] && scp_args+=(-C)
+  scp "${scp_args[@]}" -- "$source_path" "$target_path"
+}
 
-  echo "Copying $local_file to $remote_host:$remote_dir (Port: $port)..."
-  scp -P "$port" "$local_file" "$remote_host:$remote_dir"
+alias scp-to='_scp_transfer to file no' # Copy a local file to a remote host
+alias scp-from='_scp_transfer from file no' # Copy a remote file locally
+alias scp-dir-to='_scp_transfer to directory no' # Copy a local directory recursively
+alias scp-dir-from='_scp_transfer from directory no' # Copy a remote directory recursively
+alias scp-zip-to='_scp_transfer to file yes' # Copy a local file with compression
+alias scp-zip-dir-to='_scp_transfer to directory yes' # Copy a directory with compression
 
-  if [ $? -eq 0 ]; then
-    echo "File transferred successfully."
-  else
-    _scp_error "Failed to transfer file."
-    return 1
-  fi
-}' # Copy local file to remote host
-
-alias scp-from='() {
-  echo "Copy remote file to local directory."
-  echo "Usage: scp-from <remote_host> <remote_file_path> [local_directory:.] [port:22]"
-  echo "Example: scp-from user@server.com /home/user/document.txt ~/downloads 2222"
-
-  # Check if scp is installed
-  _scp_check_installed || return 1
-
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide remote host and remote file path."
-    return 1
-  fi
-
-  local remote_host="$1"
-  local remote_file="$2"
-  local local_dir="${3:-.}"
-  local port="${4:-22}"
-
-  # Check if local directory exists
-  if [ ! -d "$local_dir" ]; then
-    _scp_error "Local directory does not exist: $local_dir"
-    return 1
-  fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    _scp_error "Invalid port number: $port"
-    return 1
-  fi
-
-  echo "Copying $remote_host:$remote_file to $local_dir (Port: $port)..."
-  scp -P "$port" "$remote_host:$remote_file" "$local_dir"
-
-  if [ $? -eq 0 ]; then
-    echo "File transferred successfully."
-  else
-    _scp_error "Failed to transfer file."
-    return 1
-  fi
-}' # Copy remote file to local directory
-
-# Directory Transfer Commands
-# -------------------------
-
-alias scp-dir-to='() {
-  echo "Copy local directory to remote host recursively."
-  echo "Usage: scp-dir-to <local_directory> <remote_host> [remote_directory:~] [port:22]"
-  echo "Example: scp-dir-to ~/documents user@server.com /home/user/backup 2222"
-
-  # Check if scp is installed
-  _scp_check_installed || return 1
-
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide local directory and remote host."
-    return 1
-  fi
-
-  local local_dir="$1"
-  local remote_host="$2"
-  local remote_dir="${3:-~}"
-  local port="${4:-22}"
-
-  # Check if local directory exists
-  if [ ! -d "$local_dir" ]; then
-    _scp_error "Local directory does not exist: $local_dir"
-    return 1
-  fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    _scp_error "Invalid port number: $port"
-    return 1
-  fi
-
-  echo "Copying directory $local_dir to $remote_host:$remote_dir (Port: $port)..."
-  scp -P "$port" -r "$local_dir" "$remote_host:$remote_dir"
-
-  if [ $? -eq 0 ]; then
-    echo "Directory transferred successfully."
-  else
-    _scp_error "Failed to transfer directory."
-    return 1
-  fi
-}' # Copy local directory to remote host recursively
-
-alias scp-dir-from='() {
-  echo "Copy remote directory to local directory recursively."
-  echo "Usage: scp-dir-from <remote_host> <remote_directory> [local_directory:.] [port:22]"
-  echo "Example: scp-dir-from user@server.com /home/user/documents ~/downloads 2222"
-
-  # Check if scp is installed
-  _scp_check_installed || return 1
-
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide remote host and remote directory."
-    return 1
-  fi
-
-  local remote_host="$1"
-  local remote_dir="$2"
-  local local_dir="${3:-.}"
-  local port="${4:-22}"
-
-  # Check if local directory exists
-  if [ ! -d "$local_dir" ]; then
-    _scp_error "Local directory does not exist: $local_dir"
-    return 1
-  fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    _scp_error "Invalid port number: $port"
-    return 1
-  fi
-
-  echo "Copying directory $remote_host:$remote_dir to $local_dir (Port: $port)..."
-  scp -P "$port" -r "$remote_host:$remote_dir" "$local_dir"
-
-  if [ $? -eq 0 ]; then
-    echo "Directory transferred successfully."
-  else
-    _scp_error "Failed to transfer directory."
-    return 1
-  fi
-}' # Copy remote directory to local directory recursively
-
-# Advanced Transfer Commands
-# ------------------------
-
-alias scp-zip-to='() {
-  echo "Copy local file to remote host with compression."
-  echo "Usage: scp-zip-to <local_file_path> <remote_host> [remote_directory:~] [port:22]"
-  echo "Example: scp-zip-to ~/large_file.txt user@server.com /home/user/docs 2222"
-
-  # Check if scp is installed
-  _scp_check_installed || return 1
-
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide local file path and remote host."
-    return 1
-  fi
-
-  local local_file="$1"
-  local remote_host="$2"
-  local remote_dir="${3:-~}"
-  local port="${4:-22}"
-
-  # Check if local file exists
-  if [ ! -f "$local_file" ]; then
-    _scp_error "Local file does not exist: $local_file"
-    return 1
-  fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    _scp_error "Invalid port number: $port"
-    return 1
-  fi
-
-  echo "Copying $local_file to $remote_host:$remote_dir with compression (Port: $port)..."
-  scp -P "$port" -C "$local_file" "$remote_host:$remote_dir"
-
-  if [ $? -eq 0 ]; then
-    echo "File transferred successfully with compression."
-  else
-    _scp_error "Failed to transfer file."
-    return 1
-  fi
-}' # Copy local file to remote host with compression
-
-alias scp-zip-dir-to='() {
-  echo "Copy local directory to remote host recursively with compression."
-  echo "Usage: scp-zip-dir-to <local_directory> <remote_host> [remote_directory:~] [port:22]"
-  echo "Example: scp-zip-dir-to ~/documents user@server.com /home/user/backup 2222"
-
-  # Check if scp is installed
-  _scp_check_installed || return 1
-
-  # Verify parameters
-  if [ $# -lt 2 ]; then
-    _scp_error "Insufficient parameters. Please provide local directory and remote host."
-    return 1
-  fi
-
-  local local_dir="$1"
-  local remote_host="$2"
-  local remote_dir="${3:-~}"
-  local port="${4:-22}"
-
-  # Check if local directory exists
-  if [ ! -d "$local_dir" ]; then
-    _scp_error "Local directory does not exist: $local_dir"
-    return 1
-  fi
-
-  # Validate remote host format
-  if ! _scp_validate_host "$remote_host"; then
-    _scp_error "Invalid remote host format: $remote_host"
-    return 1
-  fi
-
-  # Validate port number
-  if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
-    _scp_error "Invalid port number: $port"
-    return 1
-  fi
-
-  echo "Copying directory $local_dir to $remote_host:$remote_dir with compression (Port: $port)..."
-  scp -P "$port" -C -r "$local_dir" "$remote_host:$remote_dir"
-
-  if [ $? -eq 0 ]; then
-    echo "Directory transferred successfully with compression."
-  else
-    _scp_error "Failed to transfer directory."
-    return 1
-  fi
-}' # Copy local directory to remote host recursively with compression
-
-alias scp-rate-to='() {
+_scp_aliases_scp_rate_to() {
   echo "Copy local file to remote host with bandwidth limit."
   echo "Usage: scp-rate-to <local_file_path> <remote_host> <limit_kbps> [remote_directory:~] [port:22]"
   echo "Example: scp-rate-to ~/large_file.txt user@server.com 1000 /home/user/docs 2222"
@@ -422,12 +178,14 @@ alias scp-rate-to='() {
     _scp_error "Failed to transfer file."
     return 1
   fi
-}' # Copy local file to remote host with bandwidth limit
+}
+
+alias scp-rate-to='_scp_aliases_scp_rate_to' # Copy local file to remote host with bandwidth limit
 
 # Batch Transfer Commands
 # ---------------------
 
-alias scp-batch-to='() {
+_scp_aliases_scp_batch_to() {
   echo "Copy multiple local files to remote host."
   echo "Usage: scp-batch-to <remote_host> <remote_directory> <file_pattern> [port:22]"
   echo "Example: scp-batch-to user@server.com /home/user/docs \"*.txt\" 2222"
@@ -474,9 +232,11 @@ alias scp-batch-to='() {
     _scp_error "Failed to transfer files."
     return 1
   fi
-}' # Copy multiple local files to remote host
+}
 
-alias scp-multi-to='() {
+alias scp-batch-to='_scp_aliases_scp_batch_to' # Copy multiple local files to remote host
+
+_scp_aliases_scp_multi_to() {
   echo "Copy local file to multiple remote hosts."
   echo "Usage: scp-multi-to <local_file_path> <hosts_file> [remote_directory:~] [port:22]"
   echo "Example: scp-multi-to ~/config.txt ~/hosts.txt /etc/app 2222"
@@ -550,12 +310,14 @@ alias scp-multi-to='() {
     return 1
   fi
   return 0
-}' # Copy local file to multiple remote hosts
+}
+
+alias scp-multi-to='_scp_aliases_scp_multi_to' # Copy local file to multiple remote hosts
 
 # Secure Transfer Commands
 # ----------------------
 
-alias scp-identity='() {
+_scp_aliases_scp_identity() {
   echo "Copy file using identity file (private key)."
   echo "Usage: scp-identity [identity_file:~/.ssh/id_rsa] <local_file_path> <remote_host> [remote_directory:~] [port:22]"
   echo "Example: scp-identity ~/.ssh/id_rsa ~/document.txt user@server.com /home/user/docs 2222"
@@ -632,9 +394,11 @@ alias scp-identity='() {
     _scp_error "Failed to transfer file."
     return 1
   fi
-}' # Copy file using identity file (private key)
+}
 
-alias scp-quiet='() {
+alias scp-identity='_scp_aliases_scp_identity' # Copy file using identity file (private key)
+
+_scp_aliases_scp_quiet() {
   echo "Copy file in quiet mode (no progress display)."
   echo "Usage: scp-quiet <local_file_path> <remote_host> [remote_directory:~] [port:22]"
   echo "Example: scp-quiet ~/document.txt user@server.com /home/user/docs 2222"
@@ -680,9 +444,11 @@ alias scp-quiet='() {
     _scp_error "Failed to transfer file."
     return 1
   fi
-}' # Copy file in quiet mode (no progress display)
+}
 
-alias scp-password='() {
+alias scp-quiet='_scp_aliases_scp_quiet' # Copy file in quiet mode (no progress display)
+
+_scp_aliases_scp_password() {
   echo "Copy file using password authentication (will prompt for password)."
   echo "Usage: scp-password <local_file_path> <remote_host> [remote_directory:~] [port:22]"
   echo "Example: scp-password ~/document.txt user@server.com /home/user/docs 2222"
@@ -729,9 +495,11 @@ alias scp-password='() {
     _scp_error "Failed to transfer file."
     return 1
   fi
-}' # Copy file using password authentication
+}
 
-alias scp-key='() {
+alias scp-password='_scp_aliases_scp_password' # Copy file using password authentication
+
+_scp_aliases_scp_key() {
   echo "Copy file or directory using automatic SSH key detection."
   echo "Usage: scp-key <source_path> <destination> [port:22]"
   echo "Examples:"
@@ -863,12 +631,14 @@ alias scp-key='() {
     _scp_error "Failed to transfer. Please check your SSH keys and connection details."
     return 1
   fi
-}' # Copy file or directory using automatic SSH key detection
+}
+
+alias scp-key='_scp_aliases_scp_key' # Copy file or directory using automatic SSH key detection
 
 # Utility Commands
 # --------------
 
-alias scp-help='() {
+_scp_aliases_scp_help() {
   echo "SCP aliases help guide"
   echo "--------------------"
   echo ""
@@ -896,4 +666,6 @@ alias scp-help='() {
   echo "  scp-password        - Copy file using password authentication"
   echo ""
   echo "For more detailed help on each command, run the command without parameters."
-}' # Display help information for all SCP aliases
+}
+
+alias scp-help='_scp_aliases_scp_help' # Display help information for all SCP aliases
