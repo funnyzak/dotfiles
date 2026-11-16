@@ -61,10 +61,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "$YOURLS_BASE_URL"; then
-    return 1
-  fi
-
   curl -X POST "$YOURLS_BASE_URL/yourls-api.php" --data "format=json&signature=$YOURLS_TOKEN&action=shorturl&url=$1" | jq .
 }
 
@@ -79,10 +75,6 @@ shorten_url_by_sink() {
   local custom_slug="${4:-}"
 
   if ! _url_check_command "curl" || ! _url_check_command "jq"; then
-    return 1
-  fi
-
-  if ! _url_check_connectivity "${base_url}"; then
     return 1
   fi
 
@@ -169,10 +161,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://tinyurl.com"; then
-    return 1
-  fi
-
   local result=$(curl -s "https://tinyurl.com/api-create.php?url=$1")
   if [ -z "$result" ]; then
     echo "Error: Failed to generate short URL" >&2
@@ -207,10 +195,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://api-ssl.bitly.com"; then
-    return 1
-  fi
-
   curl -X POST "https://api-ssl.bitly.com/v4/shorten" \
     -H "Authorization: Bearer $BITLY_TOKEN" \
     -H "Content-Type: application/json" \
@@ -262,10 +246,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://api.shrtco.de"; then
-    return 1
-  fi
-
   curl -s "https://api.shrtco.de/v2/shorten?url=$1" | jq .
 }
 
@@ -295,10 +275,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://t2m.io"; then
-    return 1
-  fi
-
   curl -X POST "https://t2m.io/api/v1/shorten" \
     -H "Authorization: Bearer $T2M_API_KEY" \
     -H "Content-Type: application/json" \
@@ -331,10 +307,6 @@ Usage:
   fi
 
   echo "Generating short URL for $1..."
-  if ! _url_check_connectivity "https://api.rebrandly.com"; then
-    return 1
-  fi
-
   curl -X POST "https://api.rebrandly.com/v1/links" \
     -H "Content-Type: application/json" \
     -H "apikey: $REBRANDLY_API_KEY" \

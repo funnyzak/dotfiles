@@ -99,6 +99,10 @@ For normal interactive use, `aliases-help [-v] [category]` lists installed categ
 
 The [alias directory](../shells/oh-my-zsh/custom/aliases/) is the current file inventory; the [Oh My Zsh README](../shells/oh-my-zsh/README.md#aliases) highlights command groups. Keep detailed notes for behavior that is not obvious from a thin alias.
 
+### URL aliases notes
+
+`url-s-*` commands call the shortening API directly without checking the service homepage first. A service may block homepage access while allowing API requests. `url-check <url>` still explicitly checks whether the supplied URL is accessible.
+
 ### Calculator aliases notes
 
 `calc-base-convert <number> <from_base> <to_base>` and the existing `calc-hex`, `calc-bin`, `calc-oct`, and `calc-from-*` shortcuts share conversion through `python3`. Bases range from 2 to 36 and inputs must be non-negative integers. Binary and hexadecimal inputs accept `0b` and `0x` prefixes without regard to case; output digits use `0–9/A–Z`. `calc-hex` retains its `0x` prefix and `calc-oct` its leading zero. Arithmetic, percentage, and temperature calculations use `bc`; `calc-help` lists modes and examples.
