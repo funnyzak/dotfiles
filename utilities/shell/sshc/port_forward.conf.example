@@ -1,0 +1,52 @@
+# SSH Port Forward Configuration File
+# Location: ~/.ssh/port_forward.conf
+# Used by: ssh_port_forward.exp
+# Override with: SSHC_PORT_FORWARD_CONFIG=/path/to/port_forward.conf
+#
+# Format: ID,Name,Host,Port,User,AuthType,AuthValue,PortMapping1,PortMapping2,...
+# - ID: Unique identifier for the server
+# - Name: Descriptive name of the server
+# - Host: IP address or hostname
+# - Port: SSH port number
+# - User: SSH username
+# - AuthType: 'key' or 'password'
+# - AuthValue: Path to key file or password
+# - PortMappings: One comma-separated field per mapping.
+
+# Useful environment variables:
+# SSHC_PORT_FORWARD_SERVER_ID=web1
+# SSHC_PORT_FORWARD_SERVER_NUMBER=2
+# SSHC_PORT_FORWARD_TIMEOUT=300
+# SSHC_PORT_FORWARD_CONNECTION_TIMEOUT=60
+# SSHC_PORT_FORWARD_MAX_ATTEMPTS=5
+# SSHC_PORT_FORWARD_KEEP_ALIVE=1
+# SSHC_PORT_FORWARD_ALIVE_INTERVAL=15
+# SSHC_PORT_FORWARD_ALIVE_COUNT=10
+# SSHC_PORT_FORWARD_TCP_KEEP_ALIVE=1
+
+# Example entries with multiple port mappings:
+
+web1,Web Server 1,192.168.1.10,22,root,key,~/.ssh/web1.key,8080:80,3306:3306,6379:6379
+
+db1,Database Server 1,192.168.1.20,22,root,password,securepass123,3307:3306,6379:6379
+
+app1,App Server 1,192.168.1.30,2222,admin,key,~/.ssh/app1.key,8081:80,8082:443,3308:3306
+
+test1,Test Server,192.168.1.40,22,user,key,~/.ssh/test.key,2222:22
+
+# Port mapping formats: local_port:remote_port or bind_address:local_port:remote_port
+# Each mapping forwards to localhost:remote_port on the SSH server.
+# Omit bind_address to listen on all local interfaces, or use 127.0.0.1 for local-only access.
+# Share the web port on the LAN and keep the database port local:
+# web-lan,LAN Web,192.168.1.10,22,root,key,~/.ssh/web1.key,8080:80,127.0.0.1:3307:3306
+
+# Port Conflict Detection:
+# For mappings using the default bind address, the script checks ports before connecting.
+# For explicit bind addresses, SSH checks the address and port when it binds.
+# If conflicts are detected, it will:
+# - Show which ports are in use and by which processes
+# - Suggest alternative available ports
+# - Prevent connection attempts until conflicts are resolved
+#
+# To check port usage manually: lsof -i :PORT_NUMBER
+# To kill a process using a port: kill -9 PID
