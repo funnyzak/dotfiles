@@ -151,7 +151,7 @@ curl -s https://raw.githubusercontent.com/funnyzak/dotfiles/refs/heads/main/util
 
 ### Features
 - **Multiple Port Forwarding**: Configure multiple local-to-remote port mappings per server with flexible format support
-- **Port Conflict Detection**: Automatically detects and warns about port conflicts before attempting connection
+- **Port Conflict Detection**: Checks local listeners for default-address mappings and reports SSH bind failures
 - **Interactive Mode**: Displays a list of servers with their port mappings for user selection
 - **Non-Interactive Mode**: Connect directly to a server using its ID via command-line arguments
 - **Flexible Authentication**: Supports SSH key files or passwords
@@ -230,15 +230,13 @@ app1,App Server 1,192.168.1.30,2222,admin,key,~/.ssh/app1.key,8081:80,8082:443,3
 - **User**: SSH username
 - **AuthType**: `key` or `password`
 - **AuthValue**: Path to key file or plaintext password
-- **PortMappings**: Multiple port mapping fields in format "local_port:remote_port"
+- **PortMappings**: One comma-separated field per port mapping.
 
 ### Port Mapping Format
-Port mappings follow the format `local_port:remote_port` and support multiple configuration methods:
-- **local_port**: Port on your local machine that will forward to the remote server
-- **remote_port**: Port on the remote server that you want to access
-- **Method 1 - Separate fields**: `...,8080:80,3306:3306,6379:6379`
-- **Method 2 - Comma-separated in one field**: `...,8080:80,3306:3306,6379:6379`
-- **Method 3 - Mixed approach**: Both methods can be used together
+
+Use `local_port:remote_port` or `bind_address:local_port:remote_port`. Both forms forward to `localhost:remote_port` on the SSH server. Omitting the bind address listens on all local interfaces. This also applies to existing two-port mappings when you reconnect.
+
+For example, `8080:80,127.0.0.1:3307:3306` shares the web port on all interfaces and keeps the database port accessible only from the machine running the script. LAN clients can reach the web service at `http://<client-LAN-IP>:8080`, using the LAN IP of the machine running the script.
 
 ### Installation
 1. **Copy the Script**:
@@ -291,7 +289,7 @@ Port mappings follow the format `local_port:remote_port` and support multiple co
 - **Multiple Services**: Forward multiple ports simultaneously for complex applications
 
 ### Port Conflict Detection
-The script automatically detects port conflicts before attempting connections and provides helpful suggestions:
+SSH checks explicit bind addresses when it opens each listener. For mappings that omit the bind address, the script also checks for conflicts before connecting:
 - **Conflict Detection**: Checks if local ports are already in use before connecting
 - **Alternative Ports**: Suggests available alternative ports when conflicts are detected
 - **Error Prevention**: Prevents connection attempts when port conflicts exist

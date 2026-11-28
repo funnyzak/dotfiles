@@ -16,6 +16,8 @@
 #      ID,Name,Host,Port,User,AuthType,AuthValue,PortMapping1,PortMapping2,...
 #      web1,Web Server,192.168.1.10,22,root,key,~/.ssh/web1.key,8080:80
 #
+#    8080:80 listens on all interfaces. Use 127.0.0.1:8080:80 for local access only.
+#
 # 2. Set restrictive permissions when passwords are stored:
 #      chmod 600 ~/.ssh/port_forward.conf
 #
@@ -268,9 +270,10 @@ proc validate_port_mappings {mappings} {
     set has_conflicts 0
 
     foreach mapping $mappings {
-        lassign $mapping local_port remote_port
+        lassign $mapping local_port remote_port bind_address
 
-        if {[check_port_in_use $local_port]} {
+        # For explicit addresses, let SSH check the actual address and port.
+        if {$bind_address eq "" && [check_port_in_use $local_port]} {
             set has_conflicts 1
             print_warning "Port $local_port is already in use"
 
@@ -308,23 +311,34 @@ proc parse_port_mappings {mappings} {
 
     foreach mapping [split $mappings ","] {
         set mapping [string trim $mapping]
-        if {$mapping != ""} {
-            set parts [split $mapping ":"]
-            if {[llength $parts] == 2} {
-                set local_port [string trim [lindex $parts 0]]
-                set remote_port [string trim [lindex $parts 1]]
-                if {$local_port != "" && $remote_port != "" && [string is integer -strict $local_port] && [string is integer -strict $remote_port]} {
-                    lappend port_pairs [list $local_port $remote_port]
-                } else {
-                    print_warning "Invalid port mapping format: $mapping (ports must be integers)"
-                }
-            } else {
-                print_warning "Invalid port mapping format: $mapping (expected format: local_port:remote_port)"
-            }
+        if {$mapping eq ""} {
+            continue
         }
+
+        # Brackets keep the colons in an IPv6 bind address together.
+        if {![regexp {^(?:(\[[^]\s]+\]|[^:\[\]\s]+)\s*:\s*)?([^:]+):([^:]+)$} $mapping -> bind_address local_port remote_port]} {
+            print_warning "Invalid port mapping: $mapping (expected local_port:remote_port or bind_address:local_port:remote_port)"
+            continue
+        }
+        set local_port [string trim $local_port]
+        set remote_port [string trim $remote_port]
+        if {![string is integer -strict $local_port] || ![string is integer -strict $remote_port]} {
+            print_warning "Invalid port mapping format: $mapping (ports must be integers)"
+            continue
+        }
+        lappend port_pairs [list $local_port $remote_port $bind_address]
     }
 
     return $port_pairs
+}
+
+# Use OpenSSH's wildcard listener when the mapping omits the bind address.
+proc local_endpoint {mapping} {
+    lassign $mapping local_port remote_port bind_address
+    if {$bind_address eq ""} {
+        set bind_address "*"
+    }
+    return "${bind_address}:$local_port"
 }
 
 # Function to load server configuration
@@ -407,7 +421,7 @@ proc display_servers {servers} {
             puts "Port Mappings:"
             foreach mapping $mappings {
                 lassign $mapping local_port remote_port
-                puts "  Local:$local_port -> Remote:$remote_port"
+                puts "  Local:[local_endpoint $mapping] -> Remote:$remote_port"
             }
         } else {
             puts "Port Mappings: None configured"
@@ -481,7 +495,7 @@ proc build_ssh_command {server} {
     # Add port forwarding options
     foreach mapping $mappings {
         lassign $mapping local_port remote_port
-        lappend ssh_cmd -L "$local_port:localhost:$remote_port"
+        lappend ssh_cmd -L "[local_endpoint $mapping]:localhost:$remote_port"
     }
 
     # Add user@host as the final argument
@@ -524,7 +538,7 @@ proc post_connect_actions {default_shell mappings} {
         print_info "Port forwarding active:"
         foreach mapping $mappings {
             lassign $mapping local_port remote_port
-            print_info "  Local:$local_port -> Remote:$remote_port"
+            print_info "  Local:[local_endpoint $mapping] -> Remote:$remote_port"
         }
     }
 
@@ -584,7 +598,7 @@ if {[llength $mappings] > 0} {
     print_info "Checking port mappings:"
     foreach mapping $mappings {
         lassign $mapping local_port remote_port
-        print_info "  Local:$local_port -> Remote:$remote_port"
+        print_info "  Local:[local_endpoint $mapping] -> Remote:$remote_port"
     }
 
     # Validate port mappings before attempting connection
